@@ -1,0 +1,50 @@
+<!doctype html><html lang="ko"><meta charset="utf-8">
+<title>카메라 촬영 및 전송</title>
+<style>body{max-width:1100px;margin:24px auto;font:18px sans-serif}input,select,button{font:inherit;margin:8px;padding:8px}img{max-width:100%}#status,#ocr{white-space:pre-wrap}</style>
+<h1>카메라 촬영 및 전송</h1><p>__MODE__ · __RESOLUTION__ · 로컬 OpenAPI Mock</p>
+<label>로봇 ID <input id="robot" value="R001" pattern="R[0-9]{3,}"></label>
+<label>서가 ID <input id="shelf" value="R-01" pattern="[A-Z]-[0-9]{2}"></label>
+<button id="start">세션 시작</button><br>
+<label>서버 발급 세션 ID <input id="scan" readonly size="45"></label>
+<span id="sessionState">세션 없음</span><div id="sessionCandidates"></div><br>
+<label>복구할 서버 세션 ID <input id="resume_id"></label><button id="resume">기존 세션 불러오기</button><br>
+<label>서가 칸 ID <input id="slot" value="R-01-01" placeholder="R-01-01" pattern="[A-Z]-[0-9]{2}-[0-9]{2}"></label>
+<button id="capture">사진 저장</button><button id="upload">촬영 및 전송</button>
+<button id="retry" disabled>같은 사진 전송 재시도</button><button id="new">새 촬영 준비</button><br>
+<label>종료 상태 <select id="finishStatus"><option>COMPLETED</option><option>INCOMPLETE</option></select></label>
+<button id="finish">세션 종료</button><button id="refresh">이미지·OCR 상태 조회</button>
+<p>접수 성공은 OCR 완료와 다릅니다. 테스트 모드는 합성 이미지를 저장하며 카메라를 열지 않습니다.</p>
+<p id="status" role="status" aria-live="polite">준비</p><pre id="ocr"></pre>
+<div id="jobs"></div><img id="preview" src="/stream" alt="실시간 미리보기">
+<script>
+const $=id=>document.getElementById(id);let busy=false,active=null;
+let pending=localStorage.getItem('camera-upload-openapi-pending');
+function setBusy(value){busy=value;for(const id of ['capture','upload','slot','new','robot','shelf','start','resume','resume_id','finish','finishStatus','refresh'])$(id).disabled=value;$('retry').disabled=value||!pending;for(const b of $('jobs').querySelectorAll('button'))b.disabled=value;}
+function message(text){$('status').textContent=text;}
+async function request(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Camera-Capture':'1'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw Error(j.error||'요청 실패');return j;}
+function show(j){if(j.state==='saved'){message('사진 저장 성공 · '+j.file);return;}
+ if(j.state==='uploaded'){if(pending===j.image_id){pending=null;localStorage.removeItem('camera-upload-openapi-pending');}message('사진 저장 및 전송 성공 · 이미지 접수 완료 · OCR 상태는 아래에서 별도로 확인하세요. · '+j.file);}
+ else{pending=j.image_id;localStorage.setItem('camera-upload-openapi-pending',pending);message('사진 저장 성공 · 전송 실패 또는 확인 대기 · '+j.file+' · 같은 사진으로 재시도하세요.');}}
+async function run(action,id){if(busy)return;if(action==='upload'&&!pending&&!id&&(!active||active.status!=='IN_PROGRESS'||!new RegExp('^[A-Z]-[0-9]{2}-[0-9]{2}$').test($('slot').value.trim()))){message('세션을 시작하고 유효한 서가 칸 ID를 입력하세요.');return;}
+ setBusy(true);message('처리 중…');try{let j;
+ if(action==='save'){j=await request('/capture',{});show(j);}
+ else{if(id)pending=id;if(!pending){pending='IMG-'+crypto.randomUUID().replaceAll('-','');localStorage.setItem('camera-upload-openapi-pending',pending);}
+ const known=(await (await fetch('/jobs')).json()).some(j=>j.image_id===pending);
+ j=await request('/upload',known?{image_id:pending}:{image_id:pending,scan_session_id:$('scan').value,slot_id:$('slot').value.trim()});show(j);}
+ await refreshJobs();await updateSession();}catch(e){message('요청 실패: '+e.message+' · 전송 작업은 같은 사진 재시도로 확인하세요.');}finally{setBusy(false);}}
+async function refreshJobs(){const r=await fetch('/jobs');if(!r.ok)throw Error('작업 조회 실패');const jobs=await r.json();$('jobs').replaceChildren();for(const j of jobs){if(j.state==='uploaded'||j.state==='saved'||!j.image_id.startsWith('IMG-'))continue;const b=document.createElement('button');b.textContent='보존된 사진 재시도 · '+j.file;b.onclick=()=>run('upload',j.image_id);b.disabled=busy;$('jobs').append(b);}}
+function renderSession(result){active=result.session||null;$('scan').value=active?.id||'';$('sessionState').textContent=result.uncertain?'세션 요청 결과 불명: 서버 목록 확인 후 기존 세션 불러오기':(active?.status||'세션 없음');
+ $('sessionCandidates').replaceChildren();for(const candidate of (result.candidates||[])){const b=document.createElement('button');b.textContent='복구 후보: '+candidate.id+' · '+candidate.robot_id+' · '+candidate.status;b.onclick=()=>{$('resume_id').value=candidate.id;};$('sessionCandidates').append(b);}
+ const labels={PENDING:'OCR 대기',PROCESSING:'OCR 처리 중',DONE:'OCR 완료',FAILED:'OCR 실패 (이미지 접수는 성공)'};
+ $('ocr').textContent=(result.images||[]).map(i=>i.id+' · '+i.slot_id+' · 이미지 접수 완료 · '+labels[i.ocr_status]).join('\n');}
+async function updateSession(){renderSession(await request('/session-status',{}));}
+async function sessionAction(path,body){if(busy)return;setBusy(true);try{renderSession(await request(path,body));message(path==='/session-start'?'서버 발급 세션 시작 성공':path==='/session-finish'?'촬영 세션 종료 성공 · OCR 완료는 별도 확인':'세션 및 OCR 상태 확인 완료');await refreshJobs();}catch(e){message(e.message);}finally{setBusy(false);}}
+$('start').onclick=()=>sessionAction('/session-start',{robot_id:$('robot').value.trim(),shelf_id:$('shelf').value.trim()});
+$('resume').onclick=()=>sessionAction('/session-resume',{session_id:$('resume_id').value.trim(),robot_id:$('robot').value.trim(),shelf_id:$('shelf').value.trim()});
+$('finish').onclick=()=>sessionAction('/session-finish',{status:$('finishStatus').value});$('refresh').onclick=()=>sessionAction('/session-status',{});
+$('new').onclick=()=>{if(busy)return;pending=null;localStorage.removeItem('camera-upload-openapi-pending');setBusy(false);message('새 촬영 준비 완료. 이전 실패 이미지는 보존됩니다.');};
+$('capture').onclick=()=>run('save');$('upload').onclick=()=>run('upload');$('retry').onclick=()=>run('upload');
+$('preview').onerror=()=>message('미리보기 연결 실패. 저장된 전송 작업은 재시도할 수 있습니다.');
+setBusy(false);refreshJobs().then(updateSession).catch(()=>message('작업 또는 세션 상태 조회 실패. 설정과 Mock을 확인하세요.'));
+setInterval(()=>{if(!busy&&active)updateSession().catch(()=>{$('ocr').textContent='OCR 상태 조회 실패. 이미지 접수 결과와는 별개입니다.';});},5000);
+</script></html>
