@@ -1,0 +1,785 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Library Robot Backend",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/scan-sessions": {
+      "post": {
+        "tags": [
+          "scan-sessions"
+        ],
+        "summary": "Create Session",
+        "description": "서가 1개 촬영 세션 시작 (관리자 토큰 또는 로봇 API 키). 응답의 id로 사진을 올린다.\n\n로봇 키로 만들 때는 robot_id가 키의 로봇과 같아야 한다 (자기 세션만 열 수 있음).",
+        "operationId": "create_session_scan_sessions_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanSessionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanSessionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "scan-sessions"
+        ],
+        "summary": "List Sessions",
+        "operationId": "list_sessions_scan_sessions_get",
+        "parameters": [
+          {
+            "name": "shelf_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z]-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Shelf Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ScanSessionRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scan-sessions/{session_id}/finish": {
+      "post": {
+        "tags": [
+          "scan-sessions"
+        ],
+        "summary": "Finish Session",
+        "description": "로봇이 촬영 종료를 보고한다. COMPLETED여야 6단계에서 미관측 판정을 한다.\n\n사진을 백엔드에 올린 세션(POST /scan-sessions/{id}/images)은 사진 OCR이 모두 끝나 있으면 여기서 바로,\n아니면 마지막 사진 OCR이 끝날 때 백엔드가 분석 완료(미관측 판정·흐름 검사)를 처리한다.",
+        "operationId": "finish_session_scan_sessions__session_id__finish_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanSessionFinish"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanSessionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scan-sessions/{session_id}": {
+      "get": {
+        "tags": [
+          "scan-sessions"
+        ],
+        "summary": "Get Session",
+        "operationId": "get_session_scan_sessions__session_id__get",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanSessionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scan-sessions/{session_id}/images": {
+      "post": {
+        "tags": [
+          "scan-images"
+        ],
+        "summary": "Upload Image",
+        "description": "로봇이 칸 사진 1장을 올린다 (로봇 API 키 필요). 본문은 사진 파일 그대로 (Content-Type: image/jpeg·image/png).\n\n- 202: 저장함. AI_OCR_URL이 있으면 백엔드가 곧바로 AI OCR을 요청한다 (사진 1장 약 30초).\n- 한 칸을 여러 장으로 찍으면 왼쪽 사진부터 촬영 시각 순서로 올린다. 겹쳐 찍어도 된다 (중복은 백엔드가 합침).\n- 촬영을 다 끝내면 POST /scan-sessions/{id}/finish. 모든 사진의 OCR이 끝나면 백엔드가 분석 완료를 처리한다.",
+        "operationId": "upload_image_scan_sessions__session_id__images_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "slot_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]-\\d{2}-\\d{2}$",
+              "description": "사진을 찍은 칸",
+              "title": "Slot Id"
+            },
+            "description": "사진을 찍은 칸"
+          },
+          {
+            "name": "captured_at",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "촬영 시각, 시간대 필수 (예: 2026-11-23T16:01:00+09:00)",
+              "title": "Captured At"
+            },
+            "description": "촬영 시각, 시간대 필수 (예: 2026-11-23T16:01:00+09:00)"
+          },
+          {
+            "name": "image_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^IMG-[A-Za-z0-9_-]{1,40}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "로봇이 정하는 사진 ID (IMG-…). 넣으면 재전송해도 한 번만 저장된다",
+              "title": "Image Id"
+            },
+            "description": "로봇이 정하는 사진 ID (IMG-…). 넣으면 재전송해도 한 번만 저장된다"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanImageRead"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "같은 image_id로 이미 올린 사진 (재전송, 다시 저장하지 않음)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "scan-images"
+        ],
+        "summary": "List Images",
+        "description": "세션의 사진과 사진별 OCR 진행 상태 (칸 → 촬영 시각 순).",
+        "operationId": "list_images_scan_sessions__session_id__images_get",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScanImageRead"
+                  },
+                  "title": "Response List Images Scan Sessions  Session Id  Images Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scan-images/{image_id}": {
+      "get": {
+        "tags": [
+          "scan-images"
+        ],
+        "summary": "Get Image",
+        "operationId": "get_image_scan_images__image_id__get",
+        "parameters": [
+          {
+            "name": "image_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Image Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanImageRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scan-images/{image_id}/file": {
+      "get": {
+        "tags": [
+          "scan-images"
+        ],
+        "summary": "Get Image File",
+        "operationId": "get_image_file_scan_images__image_id__file_get",
+        "parameters": [
+          {
+            "name": "image_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Image Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "사진 파일",
+            "content": {
+              "image/jpeg": {},
+              "image/png": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Page_ScanSessionRead_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScanSessionRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[ScanSessionRead]"
+      },
+      "ScanImageRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "scan_session_id": {
+            "type": "string",
+            "title": "Scan Session Id"
+          },
+          "slot_id": {
+            "type": "string",
+            "title": "Slot Id"
+          },
+          "image_ref": {
+            "type": "string",
+            "title": "Image Ref"
+          },
+          "image_width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Width"
+          },
+          "image_height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Height"
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Captured At"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Received At"
+          },
+          "ocr_status": {
+            "$ref": "#/components/schemas/OcrStatus"
+          },
+          "ocr_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ocr Error"
+          },
+          "book_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Book Count",
+            "description": "OCR이 찾은 책 수 (DONE일 때)"
+          },
+          "ocr_completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ocr Completed At"
+          },
+          "image_url": {
+            "type": "string",
+            "title": "Image Url",
+            "description": "사진 파일 경로. 서버 주소 뒤에 붙여 <img src>로 쓴다.",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scan_session_id",
+          "slot_id",
+          "image_ref",
+          "image_width",
+          "image_height",
+          "captured_at",
+          "received_at",
+          "ocr_status",
+          "ocr_error",
+          "book_count",
+          "ocr_completed_at",
+          "image_url"
+        ],
+        "title": "ScanImageRead"
+      },
+      "OcrStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "PROCESSING",
+          "DONE",
+          "FAILED"
+        ],
+        "title": "OcrStatus",
+        "description": "로봇이 올린 사진 1장의 AI OCR 처리 상태."
+      },
+      "ScanSessionCreate": {
+        "properties": {
+          "robot_id": {
+            "type": "string",
+            "pattern": "^R\\d{3,}$",
+            "title": "Robot Id"
+          },
+          "shelf_id": {
+            "type": "string",
+            "pattern": "^[A-Z]-\\d{2}$",
+            "title": "Shelf Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "robot_id",
+          "shelf_id"
+        ],
+        "title": "ScanSessionCreate"
+      },
+      "ScanSessionFinish": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPLETED",
+              "INCOMPLETE"
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "ScanSessionFinish",
+        "description": "로봇이 서가 촬영을 끝냈을 때 보고. 중간에 멈췄으면 INCOMPLETE."
+      },
+      "ScanSessionRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "robot_id": {
+            "type": "string",
+            "title": "Robot Id"
+          },
+          "shelf_id": {
+            "type": "string",
+            "title": "Shelf Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ScanSessionStatus"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "observation_count": {
+            "type": "integer",
+            "title": "Observation Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "robot_id",
+          "shelf_id",
+          "status",
+          "started_at",
+          "finished_at",
+          "observation_count"
+        ],
+        "title": "ScanSessionRead"
+      },
+      "ScanSessionStatus": {
+        "type": "string",
+        "enum": [
+          "IN_PROGRESS",
+          "COMPLETED",
+          "INCOMPLETE"
+        ],
+        "title": "ScanSessionStatus",
+        "description": "스캔 세션 진행 상태 (BE-007). [가정]"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyHeader": {
+        "type": "apiKey",
+        "description": "관리자 토큰",
+        "in": "header",
+        "name": "X-Admin-Token"
+      }
+    }
+  }
+}
