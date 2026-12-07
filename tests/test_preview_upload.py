@@ -43,7 +43,7 @@ class PreviewTests(unittest.TestCase):
                              self.root / 'ledger.sqlite3', retries=2, sleep=lambda _: None)
         self.frame = np.full((1944, 2592, 3), 160, np.uint8)
         with patch('cv2.VideoCapture', side_effect=AssertionError('Camera prohibited')):
-            self.web = make_server(self.frame, self.client, self.root / 'images', port=0)
+            self.web = make_server(self.frame, self.client, self.root / 'images', port=0,start_review=False)
         self.session = self.web.jobs.session_action('start', dict(robot_id='R001',shelf_id='R-01'))['session']['id']
         self.wt = Thread(target=self.web.serve_forever); self.wt.start()
 

@@ -11,8 +11,9 @@ $script=Join-Path $destination 'LIBRO-Camera.ps1'
 Copy-Item (Join-Path $source 'LIBRO-Camera.ps1') $script -Force
 @{SshHost=$SshHost;RemoteRoot=$RemoteRoot;LocalPort=$LocalPort} | ConvertTo-Json | Set-Content (Join-Path $destination 'config.json') -Encoding UTF8
 $desktop=[Environment]::GetFolderPath('Desktop')
+Remove-Item (Join-Path $desktop 'LIBRO Camera - AI.lnk') -Force -ErrorAction SilentlyContinue
 $shell=New-Object -ComObject WScript.Shell
-foreach ($entry in @(@{Name='LIBRO Camera - AI';Action='Start';Mode='ai'},@{Name='LIBRO Camera - Backend';Action='Start';Mode='backend'},@{Name='LIBRO Camera - Stop';Action='Stop';Mode='ai'})) {
+foreach ($entry in @(@{Name='LIBRO Camera - Backend';Action='Start';Mode='backend'},@{Name='LIBRO Camera - Stop';Action='Stop';Mode='backend'})) {
     $shortcut=$shell.CreateShortcut((Join-Path $desktop ($entry.Name+'.lnk')))
     $shortcut.TargetPath="$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
     $shortcut.Arguments="-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$script`" -Action $($entry.Action) -Mode $($entry.Mode)"
@@ -21,5 +22,5 @@ foreach ($entry in @(@{Name='LIBRO Camera - AI';Action='Start';Mode='ai'},@{Name
     $shortcut.Save()
 }
 Write-Host "Installed: $destination"
-Write-Host 'Desktop shortcuts: AI / Backend / Stop'
+Write-Host 'Desktop shortcuts: Backend / Stop'
 Write-Host 'First verify: ssh <your-alias> using your normal SSH key; accept the Pi host fingerprint there.'

@@ -95,7 +95,7 @@ class Review:
             except (ValueError, OSError):
                 self.recovery_error = 'AI 기록 읽기 실패 · 기존 파일을 보존하고 응답을 다시 확인합니다.'
         c = jobs.client
-        self.client = Client(c.origin.geturl(), c.key, c.ledger, timeout=2, retries=0, allow_remote=True)
+        self.client = Client(c.origin.geturl(), c.key, c.ledger, timeout=20, retries=0, allow_remote=True)
         self.due = {}
         self.poll_lock = RLock()
 
@@ -227,6 +227,8 @@ class Review:
             self.poll_lock.release()
 
     def _poll_once(self):
+        if not self.jobs.session.get('session'):
+            return
         session,records=self._records()
         if session is None:
             return
@@ -296,7 +298,7 @@ class Review:
                     current=self.jobs.session.get('session') or {}
                     if self._superseded(sid,image_id) or current.get('id')!=sid or current.get('status')!='IN_PROGRESS':return
                     row=self.state['images'][image_id];failures=row.get('failures',0)+1
-                    row.update(connection='unknown',failures=failures,checked_at=now(),error=dict(
+                    row.update(connection='unknown' if failures >= 3 else 'checking',failures=failures,checked_at=now(),error=dict(
                         message='AI 응답 확인 실패 · 재연결 중',http_status=getattr(error,'http_status',None),
                         detail=self.client.safe_detail(getattr(error,'detail',None) or str(error)),
                         method='GET',url=self.client.origin.geturl().rstrip('/')+target))
@@ -345,8 +347,7 @@ class Review:
             remaining=sum(r['upload_state']!='ACCEPTED' for r in active)
             if remaining:blocked.append('남은 재촬영 요청 있음')
             # Backend finish means photography ended; OCR can complete afterwards.
-            # Preserve the stricter existing standalone AI-test workflow only there.
-            finish_requires_analysis = bool(getattr(self.jobs.client, 'demo_mode', False))
+            finish_requires_analysis = False
             finish_blocked = blocked if finish_requires_analysis else (['미접수 사진 있음'] if any(j['state'] in ('pending','failed') for j in relevant) else [])
             return dict(session_id=session_id,enabled=self.enabled,images=images,requests=requests,remaining_requests=remaining,
                 remaining_capture_requests=sum(r['capture_state']=='NOT_CAPTURED' for r in active),

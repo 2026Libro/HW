@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 import test_launcher
 import test_ai_review_live
 from upload.ai_review import server_timing
-from upload.client import Client, APPROVED_ORIGIN, AI_DEMO_ORIGIN
+from upload.client import Client, APPROVED_ORIGIN
 from upload.preview import make_server
 
 launcher=test_launcher.launcher
@@ -22,25 +22,21 @@ launcher=test_launcher.launcher
 class BackendRoutingTests(unittest.TestCase):
     def test_existing_mode_origins_direct_backend_and_quality_environment_preserved(self):
         with patch.dict(os.environ,{'HW_QUALITY_CONFIG':'/local/calibration.json','HW_AI_ANALYSIS':'0'}):
-            backend=launcher.backend_env('backend');ai=launcher.backend_env('ai')
+            backend=launcher.backend_env('backend')
         self.assertEqual(backend['HW_BACKEND_URL'],APPROVED_ORIGIN)
-        self.assertEqual(backend['HW_AI_DEMO'],'0')
-        self.assertEqual(ai['HW_BACKEND_URL'],AI_DEMO_ORIGIN)
-        self.assertEqual(ai['HW_AI_DEMO'],'1')
         self.assertEqual(backend['HW_QUALITY_CONFIG'],'/local/calibration.json')
         self.assertEqual(backend['HW_AI_ANALYSIS'],'0')
         self.assertEqual(backend['HW_AUTH_HEADER'],'X-API-Key')
 
     def test_backend_analysis_reuses_review_factory_and_opt_out_is_respected(self):
         with tempfile.TemporaryDirectory() as directory:
-            with patch.dict(os.environ,{'HW_AI_DEMO':'0','HW_AI_ANALYSIS':'1'}):
+            with patch.dict(os.environ,{'HW_AI_ANALYSIS':'1'}):
                 client=Client(APPROVED_ORIGIN,'test-only',Path(directory)/'ledger',allow_remote=True)
                 for disabled in (False,True):
                     with patch.dict(os.environ,{'HW_AI_ANALYSIS':'0' if disabled else '1'}),patch('upload.ai_review.Review.start'):
                         server=make_server(None,client,Path(directory)/str(disabled),port=0)
                         try:
                             self.assertEqual(server.review.enabled,not disabled)
-                            self.assertFalse(client.demo_mode)
                             self.assertIs(server.jobs.review,server.review)
                         finally:server.server_close()
 
@@ -97,7 +93,7 @@ class BackendRoutingTests(unittest.TestCase):
         self.assertEqual(order,['stop','start'])
 
     def test_backend_detached_restart_and_original_stop_lifecycle(self):
-        bootstrap=test_launcher.BOOTSTRAP.replace("if action=='start':","if action in ('start','restart'):").replace("assert kw['env']['HW_AI_DEMO']=='1'", "assert kw['env']['HW_AI_DEMO']=='0'\n  from upload.client import APPROVED_ORIGIN\n  assert kw['env']['HW_BACKEND_URL']==APPROVED_ORIGIN").replace("'--mode','ai','--daemon-child'", "'--mode','backend','--daemon-child'")
+        bootstrap=test_launcher.BOOTSTRAP.replace("if action=='start':","if action in ('start','restart'):")
         with tempfile.TemporaryDirectory() as directory:
             def command(*args):return [sys.executable,'-u','-c',bootstrap,str(test_launcher.SCRIPT),directory,*args]
             env=os.environ.copy();env['LIBRO_TEST_BOOTSTRAP']=bootstrap
@@ -133,7 +129,6 @@ class BackendAnalysisTests(unittest.TestCase):
     request=test_ai_review_live.LiveReviewTests.request
 
     def test_backend_photography_can_finish_while_analysis_is_pending(self):
-        self.client.demo_mode=False
         self.seed();state=self.tick()
         self.assertEqual(state['images'][0]['ocr_status'],'PENDING')
         self.assertFalse(state['finish_requires_analysis'])
@@ -142,7 +137,6 @@ class BackendAnalysisTests(unittest.TestCase):
         self.assertEqual(result['session']['status'],'COMPLETED')
 
     def test_backend_upload_and_result_queries_keep_existing_wire_contract(self):
-        self.client.demo_mode=False
         job=self.seed();self.assertEqual(job['http_status'],202)
         self.plan(ids=());state=self.tick()
         self.assertEqual(state['images'][0]['ocr_status'],'DONE')

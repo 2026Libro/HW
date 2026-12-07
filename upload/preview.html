@@ -144,7 +144,7 @@ function renderHistory(jobs){
 function errorText(j){const e=j.error;return typeof e==='string'?e:[e?.message,e?.http_status?'서버 HTTP '+e.http_status:'',e?.detail].filter(Boolean).join(' · ')||'서버 접수 응답을 확인하지 못했습니다.';}
 
 let sessionGate='checking',sessionUncertain=false,sessionConfirmed=false,sessionActionPending=false;
-let sessionConnection={available:false},sessionEpoch=0,gatePolling=false,lastGateAt=0;
+let sessionConnection={available:false},sessionEpoch=0,gatePolling=false,lastGateAt=0,sessionFailures=0;
 function canTransfer(){return sessionGate==='active'&&!sessionActionPending&&sessionConfirmed&&!sessionUncertain&&sessionConnection.available&&active?.status==='IN_PROGRESS';}
 function syncSessionButtons(){
  const transfer=canTransfer();$('upload').textContent=pending?'기존 사진 재전송 · 새 촬영 아님':'일반 촬영 및 전송 · 새 1차';$('upload').disabled=busy||!transfer;$('manualSend').disabled=busy||!transfer;
@@ -170,15 +170,15 @@ function paintSessionGate(){
 function sessionUnknown(){sessionConnection={available:false};sessionConfirmed=false;paintSessionGate();}
 async function pollSessionGate(){
  if(gatePolling)return;if(!navigator.onLine){sessionUnknown();return;}
- gatePolling=true;const epoch=sessionEpoch,controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3500);
+ gatePolling=true;const epoch=sessionEpoch,controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
  try{
   const response=await fetch('/session-state',{cache:'no-store',signal:controller.signal});if(!response.ok)throw Error('Session status unavailable');
-  const result=await response.json();if(epoch!==sessionEpoch||sessionActionPending)return;
+  const result=await response.json();sessionFailures=0;if(epoch!==sessionEpoch||sessionActionPending)return;
   active=result.session||null;sessionUncertain=!!(result.uncertain||result.finish_uncertain);
   sessionConfirmed=result.session_confirmed===true;sessionConnection=result.connection||{available:false};lastGateAt=Date.now();
   $('scan').value=active?.id||'';$('sessionState').textContent=result.uncertain?'세션 요청 결과 불명':(active?.status||'세션 없음');
   paintSessionGate();
- }catch(e){if(epoch===sessionEpoch)sessionUnknown();}
+ }catch(e){if(epoch===sessionEpoch&&++sessionFailures>=3)sessionUnknown();}
  finally{clearTimeout(timer);gatePolling=false;}
 }
 window.addEventListener('offline',()=>{sessionEpoch++;sessionUnknown();});
@@ -224,12 +224,12 @@ async function run(action,id){if(busy)return;
  finally{clearInterval(livePoll);livePoll=null;setBusy(false);}}
 let jobsPolling=false;
 async function refreshJobs(){if(jobsPolling)return;jobsPolling=true;try{const {r,j:jobs}=await jsonRequest('/jobs',{},3500);if(!r.ok)throw Error('작업 조회 실패');renderHistory(jobs);$('jobs').replaceChildren();for(const j of jobs){if(verified(j)||j.state==='saved'||!j.image_id.startsWith('IMG-'))continue;const b=document.createElement('button');b.textContent='보존된 사진 재시도 · '+j.file+(j.http_status?' · HTTP '+j.http_status:'');b.onclick=()=>run('upload',j.image_id);b.disabled=busy;$('jobs').append(b);}}finally{jobsPolling=false;}}
-function renderSession(result){sessionOcrPending=(result.images||[]).some(j=>j.ocr_status==='PENDING'||j.ocr_status==='PROCESSING');active=result.session||null;sessionUncertain=!!(result.uncertain||result.finish_uncertain);paintSessionGate();if(result.lookup_unavailable){$('refresh').hidden=true;$('resume').hidden=true;$('resume_id').hidden=true;}$('scan').value=active?.id||'';document.querySelector('.session-options summary').textContent=active&&active.status!=='IN_PROGRESS'?'세션 설정 · 종료됨 / 새 세션 시작':'새 세션 설정 / 기존 세션 복구';$('sessionState').textContent=result.uncertain?'세션 요청 결과 불명: 서버 목록 확인 후 기존 세션 복구 (사진·요청 유지)':(active?.status||'세션 없음');
+function renderSession(result){sessionOcrPending=(result.images||[]).some(j=>j.ocr_status==='PENDING'||j.ocr_status==='PROCESSING');active=result.session||null;sessionUncertain=!!(result.uncertain||result.finish_uncertain);paintSessionGate();$('scan').value=active?.id||'';document.querySelector('.session-options summary').textContent=active&&active.status!=='IN_PROGRESS'?'세션 설정 · 종료됨 / 새 세션 시작':'새 세션 설정 / 기존 세션 복구';$('sessionState').textContent=result.uncertain?'세션 요청 결과 불명: 서버 목록 확인 후 기존 세션 복구 (사진·요청 유지)':(active?.status||'세션 없음');
  $('sessionCandidates').replaceChildren();for(const candidate of (result.candidates||[])){const b=document.createElement('button');b.textContent='복구 후보: '+candidate.id+' · '+candidate.robot_id+' · '+candidate.status;b.onclick=()=>{$('resume_id').value=candidate.id;};$('sessionCandidates').append(b);}
  const labels={PENDING:'OCR 대기',PROCESSING:'OCR 처리 중',DONE:'OCR 완료',FAILED:'OCR 실패 (이미지 접수는 성공)'};
- $('ocr').textContent=(result.images||[]).map(i=>i.id+' · '+i.slot_id+' · 이미지 접수 완료 · '+labels[i.ocr_status]).join('\n')+(result.lookup_unavailable?'\n이미지 접수 기록입니다. 실제 분석·재촬영 상태는 AI 분석 패널에서 확인하세요.':'');}
+ $('ocr').textContent=(result.images||[]).map(i=>i.id+' · '+i.slot_id+' · 이미지 접수 완료 · '+labels[i.ocr_status]).join('\n');}
 let statusPolling=false;
-async function updateSession(){if(statusPolling)return statusPromise;if(sessionActionPending||busy)return;statusPolling=true;const epoch=sessionEpoch;statusPromise=(async()=>{try{const result=await request('/session-status',{});if(epoch===sessionEpoch&&!sessionActionPending)renderSession(result);}catch(e){if(epoch===sessionEpoch)sessionUnknown();throw e;}finally{statusPolling=false;statusPromise=null;}})();return statusPromise;}
+async function updateSession(){if(statusPolling)return statusPromise;if(sessionActionPending||busy)return;statusPolling=true;const epoch=sessionEpoch;statusPromise=(async()=>{try{const result=await request('/session-status',{});if(epoch===sessionEpoch&&!sessionActionPending)renderSession(result);}catch(e){if(epoch===sessionEpoch&&++sessionFailures>=3)sessionUnknown();throw e;}finally{statusPolling=false;statusPromise=null;}})();return statusPromise;}
 async function sessionAction(path,body){if(busy)return;sessionEpoch++;sessionActionPending=true;sessionConfirmed=false;paintSessionGate();setBusy(true);try{renderSession(await request(path,body));message(path==='/session-start'?'서버 발급 세션 시작 성공':path==='/session-finish'?'촬영 세션 종료 성공 · OCR 완료는 별도 확인':'세션 및 OCR 상태 확인 완료');await refreshJobs();}catch(e){sessionUnknown();message(e.message);}finally{sessionEpoch++;sessionActionPending=false;setBusy(false);paintSessionGate();pollSessionGate();}}
 function validFile(f){return f&&f.size>0&&f.size<=20971520&&/\.(jpe?g|png)$/i.test(f.name)&&(!f.type||['image/jpeg','image/png'].includes(f.type));}
 $('manualPanel').hidden=!manualMode;

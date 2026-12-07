@@ -35,9 +35,11 @@ class SessionUITests(unittest.TestCase):
         _,raw=self.request('GET','/session-state')
         self.assertFalse(json.loads(raw)['session_confirmed'])
         self.web.jobs.session['uncertain']=False
-        self.web.session_connection.checked=0
         with patch.object(self.web.session_connection.probe,'_request',side_effect=UploadError('HTTP 401',401)):
-            _,raw=self.request('GET','/session-state')
+            for failure in range(1,4):
+                self.web.session_connection.checked=0
+                _,raw=self.request('GET','/session-state')
+                self.assertEqual(json.loads(raw)['connection']['available'],failure<3)
         result=json.loads(raw)
         self.assertFalse(result['connection']['available']);self.assertEqual(result['connection']['http_status'],401)
         self.assertNotIn(self.client.key.encode(),raw)

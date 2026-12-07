@@ -43,10 +43,10 @@ if action=='start':
   if command[0]=='vcgencmd':
    return real_popen([sys.executable,'-c',"print('throttled=0x0')"], **kw)
   if '--daemon-child' in command and '--camera' not in command:
-   return real_popen([sys.executable,'-u','-c',__import__('os').environ['LIBRO_TEST_BOOTSTRAP'],script,runtime,'start','--mode','ai','--daemon-child'],**kw)
+   return real_popen([sys.executable,'-u','-c',__import__('os').environ['LIBRO_TEST_BOOTSTRAP'],script,runtime,'start','--mode','backend','--daemon-child'],**kw)
   assert '--camera' in command and '--start-session' in command
   assert kw['env']['HW_API_KEY']=='launcher-test-not-a-real-key'
-  assert kw['env']['HW_AI_DEMO']=='1'
+  assert kw['env']['HW_BACKEND_URL']==__import__('upload.client',fromlist=['APPROVED_ORIGIN']).APPROVED_ORIGIN
   marker=m.RUNTIME/'fake-child-count'
   count=int(marker.read_text())+1 if marker.exists() else 1
   marker.write_text(str(count))
@@ -61,13 +61,10 @@ raise SystemExit(m.main())
 class LauncherTests(unittest.TestCase):
     def test_mode_configuration_does_not_change_parent_environment(self):
         sys.path.insert(0, str(ROOT))
-        with patch.dict(os.environ, {'HW_API_KEY':'dummy','HW_AI_DEMO':'previous'}):
-            ai = launcher.backend_env('ai')
+        with patch.dict(os.environ, {'HW_API_KEY':'dummy'}):
             backend = launcher.backend_env('backend')
-            self.assertEqual(ai['HW_AI_DEMO'], '1')
-            self.assertEqual(backend['HW_AI_DEMO'], '0')
-            self.assertNotEqual(ai['HW_BACKEND_URL'], backend['HW_BACKEND_URL'])
-            self.assertEqual(os.environ['HW_AI_DEMO'], 'previous')
+            self.assertEqual(backend['HW_BACKEND_URL'], __import__('upload.client',fromlist=['APPROVED_ORIGIN']).APPROVED_ORIGIN)
+            with self.assertRaises(ValueError):launcher.backend_env('removed-mode')
 
     def test_stale_pid_state_is_never_trusted(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -81,7 +78,7 @@ class LauncherTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             def command(*args):
                 return [sys.executable,'-u','-c',BOOTSTRAP,str(SCRIPT),directory,*args]
-            process = subprocess.Popen(command('start','--mode','ai','--key-stdin'),
+            process = subprocess.Popen(command('start','--mode','backend','--key-stdin'),
                                        stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
             try:
                 process.stdin.write('launcher-test-not-a-real-key\n');process.stdin.flush()
@@ -94,7 +91,7 @@ class LauncherTests(unittest.TestCase):
                     if process.poll() is not None: self.fail(process.stdout.read())
                     time.sleep(.05)
                 self.assertTrue(state.get('ready'),state)
-                self.assertEqual(state['mode'],'ai')
+                self.assertEqual(state['mode'],'backend')
                 duplicate=subprocess.run(command('start','--mode','backend','--key-stdin'),input='dummy\n',capture_output=True,text=True,timeout=5)
                 self.assertEqual(duplicate.returncode,2)
                 if disconnect:
@@ -120,7 +117,7 @@ class LauncherTests(unittest.TestCase):
             def command(*args):return [sys.executable,'-u','-c',BOOTSTRAP,str(SCRIPT),directory,*args]
             env=os.environ.copy();env['LIBRO_TEST_BOOTSTRAP']=BOOTSTRAP
             try:
-                result=subprocess.run(command('start','--mode','ai','--detach','--key-stdin'),
+                result=subprocess.run(command('start','--mode','backend','--detach','--key-stdin'),
                     input='launcher-test-not-a-real-key\n',capture_output=True,text=True,env=env,timeout=10)
                 self.assertEqual(result.returncode,0,result.stdout+result.stderr)
                 self.assertIn('LIBRO_READY',result.stdout)
@@ -141,7 +138,7 @@ class LauncherTests(unittest.TestCase):
             def command(*args):
                 return [sys.executable,'-u','-c',BOOTSTRAP,str(SCRIPT),directory,*args]
             env=os.environ.copy();env['LIBRO_TEST_RESTART']='1'
-            process=subprocess.Popen(command('start','--mode','ai','--key-stdin','--daemon-child'),
+            process=subprocess.Popen(command('start','--mode','backend','--key-stdin','--daemon-child'),
                 stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=env)
             try:
                 process.stdin.write('launcher-test-not-a-real-key\n');process.stdin.close();process.stdin=None

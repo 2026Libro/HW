@@ -40,7 +40,7 @@ def source_revision():
 def read_api_key(args):
     key = sys.stdin.readline(4097).rstrip('\r\n') if args.key_stdin else os.environ.get('HW_API_KEY', '')
     if not key and not args.key_stdin and sys.stdin.isatty():
-        key = getpass.getpass('AI API key (hidden): ' if args.mode == 'ai' else 'Backend API key (hidden): ')
+        key = getpass.getpass('Backend API key (hidden): ')
     if not key or len(key) > 4096 or any(ord(c) < 32 or ord(c) > 126 for c in key):
         print('API key missing or invalid. Existing server was left unchanged.', flush=True)
         return None
@@ -61,7 +61,7 @@ def read_state():
         if process_stamp(data['pid']) != data['stamp']:
             return None
         command = Path(f"/proc/{data['pid']}/cmdline").read_bytes().split(b'\0')
-        allowed = (Path(__file__).resolve(), Path(__file__).with_name('libro_ai_demo_start.py').resolve())
+        allowed = (Path(__file__).resolve(),)
         if not any(os.fsencode(str(path)) in command for path in allowed):
             return None
         try:
@@ -78,7 +78,7 @@ def write_state(mode, ready):
     data = dict(pid=os.getpid(), stamp=process_stamp(os.getpid()), mode=mode,
                 ready=ready, port=8765, root=str(ROOT), source_revision=STARTED_REVISION,
                 backend_origin=backend_env(mode)['HW_BACKEND_URL'],
-                data_directory=str(ROOT / ('outputs/ai-demo' if mode == 'ai' else 'outputs/openapi-preview')))
+                data_directory=str(ROOT / 'outputs/openapi-preview'))
     temporary = STATE.with_suffix('.tmp')
     fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, 'w') as handle:
@@ -87,13 +87,14 @@ def write_state(mode, ready):
 
 
 def backend_env(mode):
+    if mode != 'backend':
+        raise ValueError("Only backend mode is supported")
     env = os.environ.copy()
     # These values apply to this process only; shell/backend settings are preserved.
     env.update(HW_AUTH_HEADER='X-API-Key', HW_MAX_IMAGE_BYTES='20971520',
                HW_ALLOW_REMOTE='1', PYTHONUNBUFFERED='1')
-    from upload.client import APPROVED_ORIGIN, AI_DEMO_ORIGIN
-    env['HW_BACKEND_URL'] = AI_DEMO_ORIGIN if mode == 'ai' else APPROVED_ORIGIN
-    env['HW_AI_DEMO'] = '1' if mode == 'ai' else '0'
+    from upload.client import APPROVED_ORIGIN
+    env['HW_BACKEND_URL'] = APPROVED_ORIGIN
     return env
 
 
@@ -136,7 +137,7 @@ def start(args):
         env['HW_API_KEY'] = key
         # Do not forward the credential to logs, command arguments, or files.
         os.environ.update({k: env[k] for k in ('HW_BACKEND_URL', 'HW_API_KEY', 'HW_AUTH_HEADER',
-                          'HW_MAX_IMAGE_BYTES', 'HW_ALLOW_REMOTE', 'HW_AI_DEMO')})
+                          'HW_MAX_IMAGE_BYTES', 'HW_ALLOW_REMOTE')})
         del key
         stop_reason = ['running']
         def request_stop(signum, _frame):
@@ -180,7 +181,7 @@ def start(args):
                 return 1
             if STOP.is_set():
                 return 0
-            directory = 'outputs/ai-demo' if args.mode == 'ai' else 'outputs/openapi-preview'
+            directory = 'outputs/openapi-preview'
             restart_delay = 1
             while not STOP.is_set():
                 write_state(args.mode, False)
@@ -336,7 +337,7 @@ def main():
     sub = parser.add_subparsers(dest='action', required=True)
     for action in ('start', 'restart'):
         launch = sub.add_parser(action)
-        launch.add_argument('--mode', choices=('ai', 'backend'), default='ai')
+        launch.add_argument('--mode', choices=('backend',), default='backend')
         launch.add_argument('--key-stdin', action='store_true', help='Read one key line from SSH stdin')
         launch.add_argument('--detach', action='store_true', help='Run independently of the SSH control connection')
         launch.add_argument('--daemon-child', action='store_true', help=argparse.SUPPRESS)

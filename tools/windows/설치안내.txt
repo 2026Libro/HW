@@ -17,8 +17,7 @@ Windows에 설치
    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-LIBRO.ps1 -SshHost libro-pi
 
    libro-pi는 자신의 SSH 호스트 이름으로 바꾸세요.
-3. 바탕화면 바로가기 3개가 생깁니다.
-   LIBRO Camera - AI       임시 AI 서버
+3. 바탕화면 바로가기 2개가 생깁니다.
    LIBRO Camera - Backend  기존 백엔드 서버
    LIBRO Camera - Stop     서버 및 실행기가 만든 터널 종료
 
@@ -38,7 +37,6 @@ API 키
 - 선택적으로 Windows 사용자 계정과 PC에 묶인 DPAPI 암호화 저장을 지원합니다.
   Windows PowerShell에서 모드별로 실행합니다.
 
-  & "$env:LOCALAPPDATA\LIBROCamera\LIBRO-Camera.ps1" -Action SaveKey -Mode ai
   & "$env:LOCALAPPDATA\LIBROCamera\LIBRO-Camera.ps1" -Action SaveKey -Mode backend
 
 - 실행 정책으로 차단되면 powershell.exe -NoProfile -ExecutionPolicy Bypass -File
@@ -56,17 +54,12 @@ API 키
 - 실행기는 기존의 알 수 없는 프로세스를 종료하지 않습니다.
 
 Pi에서 직접 실행
-  python3 /home/pi/HW/tools/camera_launcher.py start --mode ai
   python3 /home/pi/HW/tools/camera_launcher.py start --mode backend
   python3 /home/pi/HW/tools/camera_launcher.py status
   python3 /home/pi/HW/tools/camera_launcher.py stop
 
-기존 /tmp 실행기의 영구 진입점
-  python3 /home/pi/HW/tools/libro_ai_demo_start.py
-원본 /tmp 스크립트도 tools/libro_ai_demo_start.original.py에 그대로 보존합니다.
-
 보존 및 원복
-- AI: outputs/ai-demo, 기존 백엔드: outputs/openapi-preview
+- 백엔드: outputs/openapi-preview
 - 기존 촬영/전송 코드를 변경하지 않습니다.
 - 중복 실행은 Pi 잠금으로 차단합니다. 종료 시 PID와 시작 시각을 확인합니다.
 - 기존 세션, 이미지, ledger는 삭제하지 않습니다. 결과 불명 세션은 자동 재생성하지 않습니다.
@@ -81,7 +74,7 @@ README.txt의 8번 PowerShell 명령을 실행하세요. 기존 바로가기와 
 업데이트 후 SSH/Wi-Fi 연결이 끊겨도 Pi 서버는 유지되고, 실행기 창이 열려 있으면 터널을 자동 재연결합니다.
 노트북 절전 중에는 연결할 수 없으며 절전 해제 후 복구합니다. 시연 중에는 노트북 절전을 꺼 두세요.
 명시적인 프로그램 종료는 LIBRO Camera - Stop을 사용합니다. 키 입력 Enter는 종료 명령으로 처리하지 않습니다. 웹에서 세션 종료와는 별개입니다.
-기존 실행기 창은 종료 후 닫고 기존 LIBRO Camera - AI 바로가기를 다시 실행하세요.
+기존 실행기 창은 종료 후 닫고 기존 LIBRO Camera - Backend 바로가기를 다시 실행하세요.
 
 Windows 포트 충돌 해결 업데이트
 VS Code: Windows 로컬 8765 → Pi 8765 (그대로 유지)
@@ -98,7 +91,9 @@ README.txt 9번 명령 블록 전체를 Windows PowerShell에 한 번 붙여 넣
 - 콘솔 Enter 감지를 제거했습니다. 기존 Stop 바로가기로 종료합니다.
 - API 키 입력/저장 키 불러오기를 마친 뒤 SSH 서버 시작 요청을 보냅니다.
 - 기존 Windows 업데이트 명령으로 최신 LIBRO-Camera.ps1을 설치하세요.
-- 저장된 credential-ai.clixml과 기존 바로가기/사진/세션은 보존됩니다.
+- 저장된 credential-backend.clixml과 기존 바로가기/사진/세션은 보존됩니다.
 - 'hidden; not saved' 입력창은 현재 실행기 폴더에 저장 키 파일이 없을 때만 표시됩니다.
 - 저장 키 복호화 실패/서버 경로 불일치는 별도 오류로 표시합니다. 자동 덮어쓰기는 하지 않습니다.
 - connection.log의 CREDENTIAL_SOURCE saved/prompt로 자동 불러오기 여부를 확인할 수 있습니다.
+
+AI 직접 연결은 제거되었습니다. 설치기를 다시 실행해 Backend / Stop 바로가기를 갱신하세요. 기존 AI 바로가기는 사용하지 않습니다.

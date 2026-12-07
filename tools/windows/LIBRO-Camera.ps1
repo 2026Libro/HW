@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Start','Stop','SaveKey','ForgetKey','TunnelCleanup')][string]$Action = 'Start',
-    [ValidateSet('ai','backend')][string]$Mode = 'ai'
+    [ValidateSet('backend')][string]$Mode = 'backend'
 )
 $ErrorActionPreference = 'Stop'
 $base = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -22,7 +22,7 @@ $stopPath = Join-Path $base 'stop-request.json'
 $logPath = Join-Path $base 'connection.log'
 $instance = [guid]::NewGuid().ToString()
 $secure = $null
-# One reconnect manager per host/path, across AI/backend shortcuts.
+# One reconnect manager per host/path, across backend shortcuts.
 $hash = [Security.Cryptography.SHA256]::Create()
 try { $name = ([BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes("$sshHostName|$remoteRoot")))).Replace('-','') }
 finally { $hash.Dispose() }
@@ -55,7 +55,7 @@ function Initialize-ApiKey {
         try { $credential = Import-Clixml -LiteralPath $keyPath }
         catch {
             Write-ConnectionLog 'CREDENTIAL_LOAD_FAILED: saved key could not be decrypted for this Windows user'
-            throw 'Cannot read saved API key. Use this installation with the original Windows user, or explicitly save the key again with -Action SaveKey -Mode ai/backend.'
+            throw 'Cannot read saved API key. Use this installation with the original Windows user, or explicitly save the key again with -Action SaveKey -Mode backend.'
         }
         if ($credential.UserName -ne $keyIdentity) {
             Write-ConnectionLog 'CREDENTIAL_IDENTITY_MISMATCH: host/path/mode differ'

@@ -19,7 +19,7 @@ from .camera_stream import CameraPreview
 from .capture_quality import capture as quality_capture
 from .quality import QualityConfig
 from .ai_review import Review
-from .client import Client, UploadError, IMAGE, SLOT, validate, new_image_id, MAX_BYTES, timestamp, APPROVED_ORIGIN
+from .client import Client, UploadError, IMAGE, SLOT, validate, new_image_id, MAX_BYTES, timestamp
 
 PAGE = Path(__file__).with_name('preview.html').read_text()
 ADMIN_PAGE = Path(__file__).with_name('admin.html')
@@ -34,9 +34,9 @@ ADMIN_API_PATHS = (
 
 def upload_failure(error):
     status = getattr(error, 'http_status', None)
-    hints = {401: 'API 키 인증 실패: AI 모드에 맞는 키를 다시 입력하세요.',
+    hints = {401: 'API 키 인증 실패: 백엔드 API 키를 다시 입력하세요.',
              403: '접근 거부: 로봇 ID와 API 키의 권한을 확인하세요.',
-             404: '세션 또는 API 경로가 없습니다. AI 서버 재시작 여부와 세션 ID를 확인하세요.',
+             404: '세션 또는 API 경로가 없습니다. 백엔드 서버 재시작 여부와 세션 ID를 확인하세요.',
              409: '세션 종료 또는 이미지 ID 충돌입니다. 같은 사진을 보존하고 서버 담당자에게 확인하세요.',
              413: '서버가 이미지 크기를 거부했습니다. 제한은 최대 20 MiB입니다.',
              415: '서버가 JPEG/PNG Content-Type을 거부했습니다.',
@@ -47,7 +47,7 @@ def upload_failure(error):
         if status in (200, 202):
             hint = 'HTTP 응답은 받았지만 이미지 ID·세션·칸·OCR 상태 형식이 맞지 않아 접수 성공을 확정하지 않았습니다.'
         elif status and status >= 500:
-            hint = 'AI 서버 내부 오류입니다. 서버 상태를 확인하고 같은 사진으로 재시도하세요.'
+            hint = '백엔드 서버 내부 오류입니다. 서버 상태를 확인하고 같은 사진으로 재시도하세요.'
         return dict(code='UPLOAD_NOT_CONFIRMED', message=hint, http_status=status,
                     attempts=error.attempts, detail=error.detail or str(error))
     if isinstance(error, ValueError):
@@ -58,8 +58,9 @@ def upload_failure(error):
 class SessionConnection:
     """Read-only, bounded health probe; never locks capture or creates a session."""
     def __init__(self, client):
-        self.probe = Client(client.origin.geturl(), client.key, client.ledger, timeout=2, retries=0, allow_remote=True)
+        self.probe = Client(client.origin.geturl(), client.key, client.ledger, timeout=20, retries=0, allow_remote=True)
         self.lock = Lock()
+        self.failures = 0
         self.checked = 0
         self.result = dict(available=False, http_status=None)
 
@@ -68,13 +69,16 @@ class SessionConnection:
         if now - self.checked < 3:
             return dict(self.result)
         if not self.lock.acquire(blocking=False):
-            return dict(self.result) if now - self.checked < 6 else dict(available=False, http_status=None)
+            return dict(self.result)
         try:
             try:
                 status, _, _ = self.probe._request('GET', '/health')
-                self.result = dict(available=200 <= status < 300, http_status=status)
+                self.failures = 0
+                self.result = dict(available=True, http_status=status)
             except (UploadError, OSError) as error:
-                self.result = dict(available=False, http_status=getattr(error, 'http_status', None))
+                self.failures += 1
+                if self.failures >= 3:
+                    self.result = dict(available=False, http_status=getattr(error, 'http_status', None))
             self.checked = time.monotonic()
             return dict(self.result)
         finally:
@@ -142,8 +146,6 @@ class Jobs:
                 self.session = dict(session=created, uncertain=False)
                 self.save_session()
             elif action == 'resume':
-                if getattr(self.client, 'demo_mode', False):
-                    raise ValueError('Demo server has no session lookup; use saved session')
                 found = self.client.get_session(data['session_id'])
                 if found.get('robot_id') != data.get('robot_id') or found.get('shelf_id') != data.get('shelf_id'):
                     raise ValueError('Session belongs to different robot or shelf')
@@ -159,17 +161,11 @@ class Jobs:
                     raise ValueError('Retry pending images before COMPLETED')
                 if desired == 'COMPLETED' and current['status'] == 'IN_PROGRESS' and self.review is not None:
                     self.review.guard_finish(current['id'])
-                demo = getattr(self.client, 'demo_mode', False)
-                if demo and self.session.get('finish_uncertain'):
-                    raise ValueError('Finish outcome unknown; confirm with AI operator before retry')
-                latest = current if demo else self.client.get_session(current['id'])
+                latest = self.client.get_session(current['id'])
                 if latest['status'] != desired:
                     if latest['status'] != 'IN_PROGRESS':
                         raise ValueError('Session already ended differently')
                     # Reconcile on next status request if response is lost; do not auto-retry.
-                    if demo:
-                        self.session['finish_uncertain'] = True
-                        self.save_session()
                     latest = self.client.finish_session(current['id'], desired)
                     self.session.pop('finish_uncertain', None)
                 self.session['session'] = latest
@@ -178,10 +174,6 @@ class Jobs:
                 raise ValueError('Invalid session action')
             current = self.session.get('session')
             result = dict(self.session)
-            if getattr(self.client, 'demo_mode', False):
-                result['lookup_unavailable'] = True
-                result['images'] = [j['backend_image'] for j in self.records() if j.get('scan_session_id') == (current or {}).get('id') and j.get('backend_image')]
-                return result
             if current:
                 result['session'] = self.client.get_session(current['id'])
                 self.session['session'] = result['session']
@@ -596,7 +588,7 @@ def make_server(frame, client, directory, port=8765, mode='테스트 이미지 �
     server.daemon_threads = True
     server.preview = preview if preview is not None else original.Preview(frame) if frame is not None else None
     server.jobs = Jobs(server.preview, client, directory)
-    server.review = Review(server.jobs, latest_only=True, enabled=(client.demo_mode or client.origin.geturl().rstrip('/') == APPROVED_ORIGIN) and os.environ.get('HW_AI_ANALYSIS', '1') != '0')
+    server.review = Review(server.jobs, latest_only=True, enabled=os.environ.get('HW_AI_ANALYSIS', '1') != '0')
     server.jobs.review = server.review
     if start_review:
         server.review.start()
