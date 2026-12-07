@@ -14,8 +14,6 @@ import uuid
 
 APPROVED_ORIGIN = "https://outspoken-giggle-alienable.ngrok-free.dev"
 
-AI_DEMO_ORIGIN = "https://0138-14-42-86-31.ngrok-free.app"
-
 MAX_BYTES = 20_971_520  # Confirmed backend limit (20 MiB).
 RETRYABLE = {408, 429, 500, 502, 503, 504}
 SLOT = r'[A-Z]-\d{2}-\d{2}'
@@ -64,7 +62,7 @@ class Client:
                 or u.password or u.query or u.fragment or u.path not in ('', '/')):
             raise ValueError('Base URL must be an HTTP(S) origin')
         if u.hostname not in ('127.0.0.1', 'localhost', '::1'):
-            if not allow_remote or base_url.rstrip('/') not in (APPROVED_ORIGIN, AI_DEMO_ORIGIN):
+            if not allow_remote or base_url.rstrip('/') != APPROVED_ORIGIN:
                 raise ValueError('Remote origin not explicitly authorized')
         # Prevent localhost aliases from resolving outside loopback; connections use literal IP.
         self.host = '127.0.0.1' if u.hostname == 'localhost' else u.hostname
@@ -77,9 +75,6 @@ class Client:
         if any(not isinstance(s, int) or not 400 <= s < 500 for s in conflict_statuses):
             raise ValueError('Conflict statuses must be 4xx')
         self.origin, self.key, self.ledger = u, api_key, Path(ledger)
-        self.demo_mode = os.environ.get('HW_AI_DEMO') == '1'
-        if self.demo_mode and base_url.rstrip('/') != AI_DEMO_ORIGIN and u.hostname not in ('127.0.0.1', 'localhost', '::1'):
-            raise ValueError('Demo mode requires demo origin or loopback')
         self.auth_header, self.max_bytes = auth_header, max_bytes
         self.conflict_statuses = set(conflict_statuses)
         self.timeout, self.retries, self.sleep = timeout, retries, sleep
@@ -98,8 +93,6 @@ class Client:
             conn = conn_class(self.host, self.origin.port, timeout=self.timeout)
             try:
                 headers = {self.auth_header:self.key, 'Content-Type':mime}
-                if self.origin.geturl().rstrip('/') == AI_DEMO_ORIGIN:
-                    headers['ngrok-skip-browser-warning'] = 'true'
                 conn.request(method, target, body=body, headers=headers)
                 response = conn.getresponse()
                 status = response.status
@@ -209,7 +202,6 @@ class Client:
         conn=conn_class(self.host,self.origin.port,timeout=self.timeout)
         try:
             headers={self.auth_header:self.key}
-            if self.origin.geturl().rstrip('/')==AI_DEMO_ORIGIN:headers['ngrok-skip-browser-warning']='true'
             conn.request('GET','/scan-images/'+quote(image_id,safe='')+'/file',headers=headers)
             response=conn.getresponse();data=response.read(MAX_BYTES+1)
             if response.status!=200:
@@ -302,8 +294,6 @@ class Client:
                 try:
                     self._image(data,image_id,scan_session_id,slot_id)
                 except UploadError:
-                    if self.demo_mode:
-                        raise UploadError('Duplicate acknowledgement invalid; demo server has no image lookup', code, attempts) from None
                     data=self.get_image(image_id)
             try:
                 self._image(data,image_id,scan_session_id,slot_id)

@@ -54,7 +54,7 @@ try {
 Write-Host "Updated: Windows 127.0.0.1:$LocalPort -> Pi 127.0.0.1:8765"
 Write-Host 'VS Code forwarding on 8765 is unchanged. Existing AI/Backend/Stop shortcuts and encrypted API keys are preserved.'
 Write-Host "Backups: $scriptBackup | $configBackup"
-Write-Host "Open the existing LIBRO Camera - AI shortcut. Browser: http://127.0.0.1:$LocalPort/"
+Write-Host "Open the existing LIBRO Camera - Backend shortcut. Browser: http://127.0.0.1:$LocalPort/"
 Write-Host 'Close old launcher windows that are left at a PowerShell prompt.'
 
 Write-Host 'Key input fix installed: Enter never shuts down LIBRO. Use the existing Stop shortcut.'

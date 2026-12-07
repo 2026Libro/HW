@@ -2,8 +2,6 @@ LIBRO camera launcher - Windows + Raspberry Pi 5 (VS Code Remote SSH)
 
 Files on Pi (persistent across reboot)
   /home/pi/HW/tools/camera_launcher.py
-  /home/pi/HW/tools/libro_ai_demo_start.py
-  /home/pi/HW/tools/libro_ai_demo_start.original.py  (original /tmp script, unchanged)
   /home/pi/HW/tools/windows/LIBRO-Camera.ps1
   /home/pi/HW/tools/windows/Install-LIBRO.ps1
 
@@ -30,8 +28,7 @@ Files on Pi (persistent across reboot)
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-LIBRO.ps1 -SshHost libro-pi
   Replace libro-pi with YOUR existing VS Code SSH Host alias.
   Scripts install to %LOCALAPPDATA%\LIBROCamera.
-  Three desktop shortcuts are created:
-    LIBRO Camera - AI       temporary AI server / outputs/ai-demo
+  Two desktop shortcuts are created:
     LIBRO Camera - Backend  original backend / outputs/openapi-preview
     LIBRO Camera - Stop     stops the managed Pi server and this launcher's tunnel
   No administrator access or machine-wide execution-policy change is needed.
@@ -54,16 +51,14 @@ Files on Pi (persistent across reboot)
 
 5. Optional Windows-only encrypted API key storage
   The default is hidden input on EVERY launch. To remember a mode's key:
-    & "$env:LOCALAPPDATA\LIBROCamera\LIBRO-Camera.ps1" -Action SaveKey -Mode ai
     & "$env:LOCALAPPDATA\LIBROCamera\LIBRO-Camera.ps1" -Action SaveKey -Mode backend
-  Keys are separate for AI and backend. Export-Clixml uses Windows DPAPI protection
+  Only the backend key is used. Export-Clixml uses Windows DPAPI protection
   tied to this Windows user and machine; no plaintext API key file is written.
   The encrypted files live under %LOCALAPPDATA%\LIBROCamera, outside the HW repo.
   They cannot be copied to a different user/machine to decrypt there.
   On launch, the key travels only through encrypted SSH stdin, then Pi process memory
   and the server child's environment. It is not a command argument or Git file.
   To remove remembered keys:
-    & "$env:LOCALAPPDATA\LIBROCamera\LIBRO-Camera.ps1" -Action ForgetKey -Mode ai
     & "$env:LOCALAPPDATA\LIBROCamera\LIBRO-Camera.ps1" -Action ForgetKey -Mode backend
   If your execution policy blocks these commands, prefix with:
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File <full script path> ...
@@ -77,9 +72,8 @@ Files on Pi (persistent across reboot)
   The file has only SshHost, RemoteRoot, LocalPort; never put API keys in it.
   Pi terminal status: python3 /home/pi/HW/tools/camera_launcher.py status
   Pi terminal stop:   python3 /home/pi/HW/tools/camera_launcher.py stop
-  Direct Pi start:    python3 /home/pi/HW/tools/camera_launcher.py start --mode ai
+  Direct Pi start:    python3 /home/pi/HW/tools/camera_launcher.py start --mode backend
   Direct backend:     python3 /home/pi/HW/tools/camera_launcher.py start --mode backend
-  Compatible AI:      python3 /home/pi/HW/tools/libro_ai_demo_start.py
   A Pi lock prevents duplicate camera servers. A Windows host/path mutex prevents
   duplicate managers even when local ports differ. Stop validates PID and start time.
   Recorded orphans are stopped only after their PID/start time/process name match.
@@ -106,11 +100,8 @@ Files on Pi (persistent across reboot)
   The launcher does not auto-start on Pi boot; it remains installed for on-demand use.
 
 7. Existing backend restoration
-  Stop AI mode and select the Backend shortcut, using the backend API key.
-  Server origins come from APPROVED_ORIGIN / AI_DEMO_ORIGIN in upload/client.py.
-  AI mode uses HW_AI_DEMO=1 (no unsupported lookup calls); backend mode uses 0.
+  Stop Backend mode and select the Backend shortcut, using the backend API key.
   Per-process environment overrides do not change your shell's existing settings.
-  Each mode has a separate output directory; never migrate AI session IDs/ledger to BE.
   Future server-origin changes must follow client.py's existing approved-origin policy.
 
 Validation
@@ -128,7 +119,7 @@ Validation
   Download/parse happens before stopping the old launcher. Script/config are backed up.
   Update installs the latest launcher and changes only LocalPort to 8767 in config.
   Host/path/other settings and credential-*.clixml are preserved. Existing shortcuts stay.
-  Close the old launcher window after Stop, then open the existing AI shortcut.
+  Close the old launcher window after Stop, then open the existing Backend shortcut.
   Browser URL: http://127.0.0.1:8767/ . Pi server remains on 8765.
   Stop does not finish the scan session. Existing photos, ledger and credentials stay intact.
   A desktop shortcut still pointing to the old installed script must receive this update.
@@ -146,7 +137,7 @@ Validation
   }
   This is one command block: paste it all once. No administrator access is required.
   Update gracefully stops the old camera program but does not finish/delete its session.
-  Open the existing AI or Backend shortcut after update; the saved session is reused.
+  Open the existing Backend shortcut after update; the saved session is reused.
   A new installation also defaults to 8767. No new API key registration is needed.
 
 10. Key input / unexpected immediate shutdown fix (2026-12-04)
@@ -155,13 +146,15 @@ Validation
   Read-Host / saved-key import completes before the SSH startup process is created.
   This removes console input overlap and avoids waiting for a key inside a running SSH request.
   The update command in section 9 installs this fix without replacing shortcuts or credentials.
-  The credential-ai.clixml file in %LOCALAPPDATA%\LIBROCamera is preserved.
+  The credential-backend.clixml file in %LOCALAPPDATA%\LIBROCamera is preserved.
   A hidden 'not saved' prompt means that file was absent in the installation being launched.
   Saved-key decryption/identity failures produce an explicit error; existing credentials are never silently replaced.
   If no key was saved and you want automatic loading, explicitly run:
-    & (Join-Path $env:LOCALAPPDATA 'LIBROCamera\LIBRO-Camera.ps1') -Action SaveKey -Mode ai
+    & (Join-Path $env:LOCALAPPDATA 'LIBROCamera\LIBRO-Camera.ps1') -Action SaveKey -Mode backend
   Enter the key only in that hidden prompt, never in the command itself.
   New connection.log entries show CREDENTIAL_SOURCE saved/prompt or CREDENTIAL_LOAD_FAILED,
   plus manager localPort/remotePort and root; no key value is logged.
   Pi logs can confirm clean signal-15 shutdown versus Python startup exceptions.
   Actual Windows console / DPAPI / port 8767 verification still requires the laptop.
+
+AI 직접 연결은 제거되었습니다. 설치기를 다시 실행해 Backend / Stop 바로가기를 갱신하세요. 기존 AI 바로가기는 사용하지 않습니다.

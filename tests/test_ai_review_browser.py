@@ -24,7 +24,7 @@ async function wait(fn){for(let i=0;i<180;i++){if(fn())return;await sleep(70);}t
 async function step(name){await fetch('/actual-ai-test/'+name);await w.LibroReview.refresh();}
 try{
  await wait(()=>w.LibroReview?.liveSnapshot().enabled&&d.getElementById('firstImage').naturalWidth>0&&!d.getElementById('upload').disabled);
- check(d.getElementById('reviewStateText').textContent.includes('분석 대기'),'no real PENDING');check(d.getElementById('finish').disabled,'pending finish allowed');
+ check(d.getElementById('reviewStateText').textContent.includes('분석 대기'),'no real PENDING');check(!d.getElementById('finish').disabled,'backend pending finish blocked');
  await step('processing');check(d.getElementById('reviewStateText').textContent.includes('AI 분석 중'),'no PROCESSING');check(!d.getElementById('analysisElapsed').textContent.includes('%'),'invented percentage');
  await step('done');await wait(()=>d.getElementById('reviewOverlay').children.length===2);
  check(d.getElementById('reviewBadge').textContent==='실제 AI 응답','not real badge');
@@ -79,11 +79,11 @@ try{
  await step('child-done');check(d.getElementById('remainingRequests').textContent==='1건','remaining not local');
  check(d.getElementById('recaptureProgress').value===1&&d.getElementById('recaptureProgressText').textContent.includes('1/2건'),'accepted capture progress');
  check(d.getElementById('recaptureAnalysisText').textContent.includes('재분석 완료 1건'),'analysis progress not separate');
- await w.refreshJobs();await w.LibroReview.refresh();check(d.getElementById('recaptureProgress').value===1,'duplicate counted after refresh');check(d.getElementById('finish').disabled,'remaining request finish allowed');
+ await w.refreshJobs();await w.LibroReview.refresh();check(d.getElementById('recaptureProgress').value===1,'duplicate counted after refresh');check(!d.getElementById('finish').disabled,'backend photography finish blocked');
  check(d.getElementById('finishPolicy').textContent.includes('최종 검수: 서버 미지원'),'pretend final review');
  await step('down');check(d.getElementById('reviewBadge').textContent.includes('확인 불가'),'connection loss not shown');
  await step('up');check(d.getElementById('reviewBadge').textContent==='실제 AI 응답','connection not recovered');
- await step('failed');check(d.getElementById('reviewStateText').textContent.includes('분석 실패'),'no FAILED');check(!d.getElementById('reviewError').hidden,'error folded away');check(d.getElementById('finish').disabled,'failed finish allowed');
+ await step('failed');check(d.getElementById('reviewStateText').textContent.includes('분석 실패'),'no FAILED');check(!d.getElementById('reviewError').hidden,'error folded away');check(!d.getElementById('finish').disabled,'backend failed analysis finish blocked');
  d.getElementById('new').click();check(d.getElementById('firstImage').hidden,'new capture kept old root');check(d.getElementById('remainingRequests').textContent==='0건','new capture kept old requests');
  d.getElementById('captureGroup').value='IMG-live-root';d.getElementById('captureGroup').dispatchEvent(new Event('change'));check(!d.getElementById('firstImage').hidden,'restore lost first image');
  d.getElementById('upload').click();await wait(()=>d.getElementById('acceptedCount').textContent==='3'&&!d.getElementById('upload').disabled);

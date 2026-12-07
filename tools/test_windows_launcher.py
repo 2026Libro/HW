@@ -41,8 +41,8 @@ if cmd.endswith('status'):
  n=int((r/'checks').read_text())+1 if (r/'checks').exists() else 1
  (r/'checks').write_text(str(n))
  if n==1:print('simulated initial offline',file=sys.stderr);sys.exit(255)
- print(json.dumps(dict(pid=123,mode='ai',ready=True) if (r/'started').exists() else dict(running=False)))
-elif 'start --mode ai --detach --key-stdin' in cmd:
+ print(json.dumps(dict(pid=123,mode='backend',ready=True) if (r/'started').exists() else dict(running=False)))
+elif 'start --mode backend --detach --key-stdin' in cmd:
  (r/'start-ssh-spawned').write_text('yes')
  assert sys.stdin.readline().strip()=='mock-only-key'
  n=int((r/'started').read_text())+1 if (r/'started').exists() else 1
@@ -52,7 +52,7 @@ elif cmd.endswith('stop'):
 else:sys.exit(2)
 ''');(root/'ssh.exe').chmod(0o700)
 # Mock only browser launch. Actual production script is otherwise executed.
-(root/'driver.ps1').write_text(r'''$id='test-pi|/home/pi/HW|ai'
+(root/'driver.ps1').write_text(r'''$id='test-pi|/home/pi/HW|backend'
 $cred=New-Object System.Management.Automation.PSCredential($id, (ConvertTo-SecureString 'mock-only-key' -AsPlainText -Force))
 if ($env:LIBRO_TEST_PROMPT -eq '1') {
  function Read-Host {
@@ -63,7 +63,7 @@ if ($env:LIBRO_TEST_PROMPT -eq '1') {
   Add-Content (Join-Path $env:LIBRO_FAKE_ROOT 'prompted') 'once'
   return (ConvertTo-SecureString 'mock-only-key' -AsPlainText -Force)
  }
-} else { $cred | Export-Clixml (Join-Path $env:LIBRO_FAKE_ROOT 'credential-ai.clixml') }
+} else { $cred | Export-Clixml (Join-Path $env:LIBRO_FAKE_ROOT 'credential-backend.clixml') }
 function Start-Process { param($FilePath) Add-Content (Join-Path $env:LIBRO_FAKE_ROOT 'browser') $FilePath }
 & (Join-Path $env:LIBRO_FAKE_ROOT 'LIBRO-Camera.ps1')
 ''')
@@ -99,7 +99,7 @@ with (root/'console.log').open('w') as log:
   assert 'mock-only-key' not in (root/'connection.log').read_text(),'key leaked'
   if args.prompt:
    assert (root/'prompted').read_text().splitlines()==['once'],'prompt repeated during reconnect'
-   assert not (root/'credential-ai.clixml').exists(),'unsolicited key persistence'
+   assert not (root/'credential-backend.clixml').exists(),'unsolicited key persistence'
    assert 'CREDENTIAL_SOURCE prompt' in (root/'connection.log').read_text()
   else:
    assert 'CREDENTIAL_SOURCE saved' in (root/'connection.log').read_text()

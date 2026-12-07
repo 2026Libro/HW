@@ -20,7 +20,7 @@ class ManualTests(unittest.TestCase):
         test_upload.UploadTests.setUp(self)
         self.mock=self.server
         with patch('cv2.VideoCapture',side_effect=AssertionError('Camera prohibited')):
-            self.web=make_server(None,self.client,self.root/'images',port=0,mode='수동 이미지 전송 모드')
+            self.web=make_server(None,self.client,self.root/'images',port=0,mode='수동 이미지 전송 모드',start_review=False)
         self.web.jobs.session_action('resume',dict(session_id=self.session,robot_id='R001',shelf_id='R-01'))
         self.wt=Thread(target=self.web.serve_forever);self.wt.start()
     def tearDown(self):

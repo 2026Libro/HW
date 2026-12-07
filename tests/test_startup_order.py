@@ -16,7 +16,7 @@ class StartupOrderTests(unittest.TestCase):
 
     def run_entry(self, directory, key='test-key'):
         url='http://127.0.0.1:'+str(self.mock.server_port)
-        with patch.dict(os.environ,HW_BACKEND_URL=url,HW_API_KEY=key,HW_AI_DEMO='0',HW_AI_ANALYSIS='1'),patch('upload.preview.APPROVED_ORIGIN',url),patch('sys.argv',['preview','--manual','--start-session','--port','0','--directory',str(directory)]),patch('upload.preview.time.sleep',side_effect=KeyboardInterrupt):
+        with patch.dict(os.environ,HW_BACKEND_URL=url,HW_API_KEY=key,HW_AI_ANALYSIS='1'),patch('sys.argv',['preview','--manual','--start-session','--port','0','--directory',str(directory)]),patch('upload.preview.time.sleep',side_effect=KeyboardInterrupt):
             main()
 
     def test_factory_can_defer_poller_without_changing_default(self):

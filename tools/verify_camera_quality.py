@@ -43,7 +43,6 @@ def main():
             mock=MockServer(('127.0.0.1',0),'local-camera-test-key',str(args.output/'mock.sqlite3'))
             mt=Thread(target=mock.serve_forever);mt.start()
             client=Client('http://127.0.0.1:'+str(mock.server_port),'local-camera-test-key',args.output/'ledger.sqlite3')
-            client.demo_mode=False
             camera=CameraPreview().start()
             if not camera.status()['available']:raise RuntimeError('No fresh real frame')
             web=make_server(None,client,args.output/'photos',port=0,mode='실제 카메라 / 로컬 Mock 검증',preview=camera)
