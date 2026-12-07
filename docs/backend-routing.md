@@ -1,0 +1,80 @@
+# Backend 경로 및 최신 촬영 코드 실행 검증 (Issue #6)
+
+작업일: 2026-12-07 KST. Issue: https://github.com/2026Libro/HW/issues/6 . 작업 브랜치: `fix/6-backend-launch`. 기존 #3/#5 및 미커밋 변경을 포함해 보존한다. 최신 origin/develop은 `70eef1219a8b419d2e3e08aae937eb97f6424d0f`로 변경이 없었고, main/develop에 직접 push하지 않았다.
+
+## 전송 경로
+
+```text
+실제 카메라 (MJPG 2592×1944)
+  → 기존 HW Jobs (품질 평가·프레임 선택·원본 저장)
+  → 기존 Client.upload
+  → BE: POST /scan-sessions/{session_id}/images (Raw JPEG/PNG)
+  → BE의 비동기 AI 요청 (서버 AI_OCR_URL 설정 시)
+  → AI 결과가 BE에 저장
+  → HW 화면/별도 FE: BE의 GET /scan-images/{image_id}/analysis 등으로 조회
+```
+
+- **Backend 바로가기:** `-Action Start -Mode backend` → `$RemoteRoot/tools/camera_launcher.py start --mode backend --detach --key-stdin` → `upload.preview --camera` → `APPROVED_ORIGIN` 직접 전송.
+- **AI 바로가기:** 기존 `-Mode ai` 및 `AI_DEMO_ORIGIN`을 그대로 유지하며 개별 테스트에 사용한다.
+- **Stop 바로가기:** 기존 소유 프로세스·시작 시각 확인, 재연결 관리자 중지, 관리 SSH 터널 종료, Pi 서버 SIGTERM 절차를 그대로 사용한다. 스캔 세션을 COMPLETED로 만들거나 사진/DB를 지우지 않는다.
+- Windows의 기본 RemoteRoot는 `/home/pi/HW`, 브라우저 포트는 8767, Pi는 8765다. 기존 설치의 실제 RemoteRoot 값은 Windows config.json이 결정한다. 실제 PC의 config/바로가기에는 이 작업 환경에서 접근하지 못했다.
+- Backend 주소 `https://outspoken-giggle-alienable.ngrok-free.dev`와 AI 테스트 주소 `https://0138-14-42-86-31.ngrok-free.app`는 변경하지 않았다. `upload/client.py`, 인증 `X-API-Key`, Raw 이미지 본문, 이미지/세션 ID·재시도·ledger 처리는 그대로 재사용한다.
+- HW에서 BE를 우회해 AI로 보내는 것은 AI 테스트 모드에서만 가능하다. BE 내부 AI 주소나 별도 FE 서버 설정은 이 HW 저장소에서 변경하지 않는다.
+
+## 확인한 차이와 최소 수정
+
+기존 Backend 업로드는 이미 올바른 주소로 직접 전송하고 있었다. 그러나 `make_server`는 기존 `Review` 분석 조회기를 `client.demo_mode`에서만 활성화하여 Backend 화면은 상세 AI 결과/재촬영 계획 조회를 재사용하지 못했다.
+
+실제 기존 BE의 `/openapi.json`을 HTTP 200으로 조회하여 `/analysis`, `/rescan` GET과 응답 identity 필드의 호환성을 확인했다. 따라서 승인된 Backend origin에서도 **같은 Review 구현만 활성화**한다. 로컬 Mock은 기본 비활성, `HW_AI_ANALYSIS=0` 명시 해제는 유지한다. 새 백엔드 API를 만들거나 기존 API 명세를 수정하지 않았다. 화면 레이아웃/컨트롤도 변경하지 않았다. Backend 촬영 종료는 기존 BE 명세처럼 OCR 완료와 분리한다. AI 개별 테스트 모드의 기존 분석/재촬영 완료 guard는 유지하며, Backend에는 이를 새 필수 조건으로 적용하지 않는다. 종료 후의 최종 분석/FE 처리는 BE가 담당한다.
+
+현재 BE는 `analysis_started_at`, `ocr_completed_at`, `analysis_elapsed_seconds`를 명시한다. 이 값이 실제 응답에 있을 때만 분석 경과와 완료 후 관측 지연을 기록한다. 필드 누락/잘못된 값은 기존처럼 미측정으로 둔다. 분석 경과는 BE→AI 요청부터 BE 결과 저장까지의 시간이며 순수 모델 추론 시간과 동일하지 않다. 두 서버 시각으로 계산한 관측 지연은 시계 동기화에 의존한다. 음수 지연은 임의로 0으로 바꾸지 않고 경고를 기록한다.
+
+`tools/camera_launcher.py status`에는 실행 루트, 모드, 대상 origin, 데이터 경로, 실행 시작 당시 소스 해시와 현재 소스 해시 일치 여부(`source_current`)를 추가했다. 비밀 키와 환경변수 값은 저장하지 않는다. 소스 해시는 Python/HTML/JS 코드만 포함한다. 기존 Windows 스크립트는 추가 필드를 무시하므로 기존 동작과 호환된다.
+
+새 `restart --mode backend --detach` 명령은 새 키 입력 검증을 먼저 하고, 기존 안전한 Stop이 성공한 뒤 기존 detached_start를 재사용한다. 키 누락/잘못된 형식 또는 종료 대기 상태면 기존 서버를 강제 종료하거나 두 번째 카메라 소유자를 만들지 않는다. 이 명령은 항상 독립 실행 서버로 시작하며 `--detach`는 명시적으로 적어 사용할 수 있다. 입력 형식 검증이 백엔드 인증 성공을 보장하지는 않는다.
+
+## 실행과 재시작
+
+Windows에서는 기존 Backend 바로가기를 사용한다. 이미 실행 중인 서버가 있으면 기존 Stop으로 종료한 뒤 Backend를 실행한다. Windows 스크립트/설치기/업데이트 스크립트는 변경하지 않았으므로 이번 Python 변경을 위해 바로가기를 다시 만들 필요는 없다. 단, 실제 설치의 RemoteRoot가 `/home/pi/HW`인지 확인해야 한다.
+
+Pi 터미널에서는 다음을 사용한다. 키는 숨김 입력 또는 기존 메모리 환경변수만 사용하고 명령에 값으로 적지 않는다.
+
+```bash
+python3 /home/pi/HW/tools/camera_launcher.py status
+python3 /home/pi/HW/tools/camera_launcher.py restart --mode backend --detach
+python3 /home/pi/HW/tools/camera_launcher.py stop
+```
+
+`ready=true`, `mode=backend`, `root=/home/pi/HW`, `backend_origin=APPROVED_ORIGIN`, `source_current=true`로 최신 코드 실행을 확인한다. `ready`는 로컬 웹 서버 준비 상태이며 백엔드 업로드 인증이나 OCR 성공을 뜻하지 않는다. 저장된 세션·칸과 전송 이력을 계속 사용하며 AI 모드 세션/ledger를 Backend 디렉터리로 복사하지 않는다.
+
+## 검증 근거
+
+원자료와 로그는 `/home/pi/2026Libro/hw-quality-work/outputs/backend-routing-validation/`에 보존한다. 실제 사진·DB·응답은 Git에 추가하지 않는다.
+
+- 작업 시작 시 호스트의 관리 서버는 실행 중이지 않았고 8765 포트도 비어 있었다. 예전 `outputs/launcher/state.json`의 PID는 살아 있는 관리 서버로 인정되지 않았다.
+- sandbox에서는 카메라/프로세스가 보이지 않았지만 호스트 권한으로 `/dev/video0`을 확인했다. 앞선 보고서의 장치 미검증은 제한된 실행 환경 기준이며 실제 장치 부재를 의미하지 않는다.
+- 실제 BE `/health`: HTTP 200, status/database `ok`. `/openapi.json`: HTTP 200.
+- 기존 문서의 이미지 `IMG-0758d579d28d4c81b1f12663102fa8ce`를 새 업로드 없이 GET 조회: HTTP 200, OCR DONE. 해당 오래된 응답의 상세 result/rescan 및 분석 시작 시각은 없었다. 이를 새로운 촬영의 OCR/도서 인식 성공으로 주장하지 않는다.
+- 기존 **103개 자동 테스트 재실행: 모두 통과, 104.385초, skip 없음**.
+- 종료 정책 보존까지 포함한 최종 전체 **114개 테스트 통과, 106.537초, skip 없음** (기존 103개 + 신규 11개). Python compileall과 변경 파일 공백 검사도 통과했다.
+- 신규 Backend/재시작 테스트는 Mock에서 업로드→기존 분석/재촬영 GET→완료 후 polling 중단→세션 종료, Backend/AI origin 분리, 해시 추적, 키 누락 시 무중지, 종료 대기 시 무중복 실행, 실제 별도 프로세스의 재시작·Stop과 키 로그 미노출을 확인한다.
+
+실제 카메라와 로컬 Mock 전송 결과(각 1회 측정, 실제 BE/AI 전송 아님):
+
+| 방식 | 실제 해상도 | 후보 수 | 촬영·원본 저장 시간 | Mock 전송 경과 | 결과 |
+|---|---|---:|---:|---:|---|
+| 기존 단일 | 2592×1944 | 1 | 0.119828초 | 0.076017초 | HTTP 202, 원본 SHA-256 일치 |
+| 최적 3장 | 2592×1944 | 3 | 0.433316초 | 0.050376초 | HTTP 202, 서로 다른 후보 |
+| 최적 5장 | 2592×1944 | 5 | 0.701814초 | 0.047266초 | HTTP 202, 서로 다른 후보 |
+
+연속 스트림 10프레임을 받았고 촬영 도중 스트림 번호 갱신을 확인했다. 세 촬영 모두 품질 판정은 부적합이었다(평균 밝기 약 2.5/255). 검사 기록 모드로 **로컬 Mock에만** 전송했다. 실제 백엔드에는 이 어두운 사진을 전송하지 않았다. 세 표본은 책등/OCR 성능 비교 자료로 적합하지 않다. 전원 기록은 전후 `throttled=0x50000`으로 같았다. 촬영 환경의 조명/렌즈 가림 확인과 키 제공이 있어야 새 실제 BE→AI 검증을 진행할 수 있다.
+
+재현 가능한 독립 카메라 검증 도구:
+
+```bash
+python3 tools/verify_camera_quality.py --camera --output outputs/camera-quality-new-run
+```
+
+기존 launcher의 장치 소유 잠금을 공유하고, 장치가 점유되어 있으면 다른 프로세스를 종료하지 않고 거부한다. 새 전용 출력 디렉터리와 Mock 세션만 사용한다.
+
+실제 Windows 바탕화면 실행, Windows DPAPI/SSH 터널, 새 실제 BE 업로드, 새 사진 AI 완료 및 별도 FE 반영은 별도 현장 확인 대상이다. 단순 health 200이나 Mock 성공을 이 항목들의 성공으로 간주하지 않는다.

@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIBRO 카메라 촬영 및 전송 시스템</title>
+<style>
+:root{color-scheme:light;font-family:system-ui,"Noto Sans CJK KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#192b40;background:#eef2f7;font-size:14px}
+*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{border:1px solid #ced8e5;background:#fff;color:#233b56;border-radius:9px;padding:10px 12px;cursor:pointer;font-weight:600;min-height:40px}button:hover{background:#edf3fb}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #93bcff;outline-offset:2px}button:disabled{opacity:.48;cursor:default}input,select{width:100%;min-width:0;border:1px solid #cdd7e4;border-radius:7px;padding:8px;background:white;color:inherit}label{display:grid;gap:5px;font-size:12px;font-weight:600;color:#506078;min-width:0}[hidden]{display:none!important}
+.app-header{height:72px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;background:white;border-bottom:1px solid #dce4ef;gap:16px}.app-header h1{font-size:21px;letter-spacing:-.6px;margin:0}.app-header p{font-size:12px;color:#697991;margin:5px 0 0}.brand-mark{color:#2164dc;font-weight:800;letter-spacing:2px;font-size:13px}
+.workspace{height:calc(100dvh - 72px);display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:16px;padding:16px;max-width:1800px;margin:auto;min-height:0}.camera-panel{display:flex;flex-direction:column;min-width:0;min-height:0;background:#101b2b;border:1px solid #23334a;border-radius:14px;overflow:hidden}.camera-heading{padding:14px 18px;display:flex;justify-content:space-between;align-items:center;color:#f3f7ff;font-weight:600}.live-badge{font-size:11px;color:#acddce;letter-spacing:1px;display:flex;align-items:center;gap:6px}.live-badge:before{content:"";width:6px;height:6px;border-radius:50%;background:#57cf9c}.camera-stage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:0 12px 12px}#preview{display:block;width:100%;height:100%;min-height:0;object-fit:contain}.camera-footer{color:#a8b7cb;font-size:12px;padding:10px 18px;background:#152236;margin:0}
+.controls{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto;scrollbar-width:thin}.card{background:white;border:1px solid #dce4ef;border-radius:12px;padding:14px;min-width:0}.card h2{font-size:13px;margin:0 0 10px;color:#61728b}.session-line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.session-line h2{margin:0}#sessionState{font-size:11px;font-weight:700;color:#2754a0;background:#edf3ff;border-radius:5px;padding:5px 7px;overflow-wrap:anywhere}#scan{font-size:11px;background:#f7f9fc;padding:7px}.session-options{margin-top:9px;font-size:12px}.session-options summary{cursor:pointer;color:#61728b}.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.settings-grid button,.settings-grid .wide{grid-column:1/-1}#sessionCandidates{max-height:70px;overflow:auto}#sessionCandidates button{font-size:11px;width:100%;margin-top:5px;overflow-wrap:anywhere}
+.capture-card #slot{font-size:21px;font-weight:700;letter-spacing:1px;padding:10px}#upload,#manualSend{width:100%;background:#2164dc;border-color:#2164dc;color:white;font-size:17px;padding:15px;margin-top:12px;box-shadow:0 4px 10px #2164dc24}#upload:hover,#manualSend:hover{background:#1854bd} .secondary-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.secondary-actions button{font-size:12px;padding:8px}#retry{grid-column:1/-1}
+.result-card{flex:1;min-height:150px;display:flex;flex-direction:column}#status{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:12px;border-radius:8px;font-size:13px;font-weight:600;background:#eef3fa;color:#415b7b;line-height:1.5;flex-shrink:0}#status[data-tone="success"]{background:#e7f6ed;color:#12643a;border:1px solid #b6dfc7}#status[data-tone="error"]{background:#fff0f0;color:#b42330;border:1px solid #f2bec4}.result-details{min-height:0;overflow:auto;flex:1;margin-top:8px}#ocr{white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.5 Arial,sans-serif;color:#66778d;margin:0}#jobs button{width:100%;font-size:11px;text-align:left;overflow-wrap:anywhere;margin-top:6px}.hint{font-size:11px;color:#7a889c;margin:8px 0 0;line-height:1.4}.finish-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}#finish{color:#9b3443;border-color:#e6cbd0}#refresh{grid-column:1/-1;font-size:12px}#modeHelp{margin:8px 0 0;font-size:11px;color:#708098}#manualPanel{margin-top:10px}#manualPanel label{margin-top:8px}#manualPanel p{font-size:11px;color:#708098}#selectedPreview{max-width:100%;max-height:150px;object-fit:contain;margin-top:8px}
+@media(max-height:760px) and (min-width:761px){.app-header{height:60px}.workspace{height:calc(100dvh - 60px);gap:12px;padding:12px}.controls{gap:8px}.card{padding:11px}.result-card{min-height:125px}.card h2{margin-bottom:7px}#upload{padding:12px;margin-top:8px}.secondary-actions{gap:6px;margin-top:6px}.secondary-actions button{min-height:34px;padding:6px}.hint{margin-top:5px}.camera-heading{padding:12px 16px}}
+@media(max-width:1050px) and (min-width:761px){.workspace{grid-template-columns:minmax(0,1fr) 340px}.app-header h1{font-size:18px}}
+@media(max-height:700px) and (min-width:761px){.app-header{height:52px}.app-header h1{font-size:18px}.workspace{height:calc(100dvh - 52px);padding:10px;gap:10px}.controls{gap:7px}.card{padding:10px;flex-shrink:0}.result-card{min-height:96px;flex:1 1 auto}.capture-card #slot{font-size:19px;padding:7px}#upload{font-size:16px;padding:11px;margin-top:7px}.secondary-actions button{min-height:31px;padding:5px}#modeHelp,.result-card .hint{display:none}.finish-card{gap:6px}#refresh{min-height:30px;padding:5px}.session-options{margin-top:6px}#status{padding:9px;font-size:12px}}
+@media(max-height:600px) and (min-width:761px){.card{padding:8px}.controls{gap:6px}.result-card{min-height:86px}}
+@media(max-width:760px){.app-header{height:auto;min-height:68px;padding:14px 16px}.app-header h1{font-size:17px}.brand-mark{display:none}.workspace{height:auto;grid-template-columns:1fr;padding:12px;gap:12px}.camera-panel{height:50dvh;min-height:250px}.controls{overflow:visible}.result-card{min-height:160px}.result-details{max-height:180px}}
+.counters{display:flex;gap:8px;flex-shrink:0}.counter{min-width:62px;background:#edf3fa;padding:6px 10px;border-radius:8px;text-align:center;font-size:10px;color:#536b85}.counter strong{display:block;font-size:20px;color:#243f60}.counter.ok strong{color:#12643a}.counter.fail strong{color:#b42330}.phases{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:7px}.phases span{padding:4px 6px;border-radius:5px;background:#edf2f8;color:#536b85;font-size:10px}.phases [data-tone="success"]{background:#e7f6ed;color:#12643a}.phases [data-tone="error"]{background:#fff0f0;color:#b42330}.phases [data-tone="sending"]{background:#e7efff;color:#2164dc}#status{max-height:110px;overflow:auto}.last-shot{display:flex;gap:12px;padding:10px 14px;border-top:1px solid #314059;color:#ced9e9;min-height:95px;flex-shrink:0}.last-shot img{width:96px;height:72px;object-fit:contain;background:#0a1220;border-radius:6px}.shot-meta{min-width:0;font-size:11px;line-height:1.5}.shot-meta p{margin:2px 0;overflow-wrap:anywhere}.shot-meta strong{color:white;font-weight:600}.result-card .hint{display:none}.camera-footer{font-size:11px;padding:7px 14px}@media(max-height:700px) and (min-width:761px){.phases{gap:3px;margin-bottom:5px}.phases span{font-size:9px;padding:3px 4px}.result-card{min-height:120px}.last-shot{padding:7px 10px;min-height:84px}.last-shot img{height:66px;width:88px}.counter{padding:4px 8px;min-width:54px}.counter strong{font-size:17px}.app-header h1{font-size:17px}}@media(max-width:760px){.app-header{flex-wrap:wrap}.counters{gap:5px}.counter strong{font-size:16px}.result-card{min-height:190px}}
+/* Persistent session status, independent of the capture/result messages. */
+:root{--session-header-height:116px}.app-header{position:sticky;top:0;z-index:20;height:var(--session-header-height);display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 44px;gap:6px 16px;padding:10px 20px}.workspace{height:calc(100dvh - var(--session-header-height));padding:12px;gap:12px}.controls{gap:8px}.card{padding:11px}.result-card{min-height:135px}.session-banner{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:7px 12px;border-radius:9px;min-width:0;font-size:12px;background:#fff3cd;color:#795b00;border:1px solid #ead48a}.session-banner[data-state="idle"]{background:#eef1f5;color:#536171;border-color:#d5dce4}.session-banner[data-state="active"]{background:#e7f6ed;color:#12643a;border-color:#b6dfc7}.session-banner[data-state="ended"]{background:#fff0f0;color:#b42330;border-color:#f2bec4}.session-banner strong{font-size:13px;white-space:nowrap}.session-meta{display:flex;gap:12px;min-width:0;flex:1;font-size:11px}.session-meta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.session-meta span:first-child{flex:1;min-width:0}.session-meta span:last-child{flex-shrink:0}#sessionStartTop{min-height:30px;padding:5px 12px;font-size:12px}.start-required{background:#2164dc!important;border-color:#2164dc!important;color:white!important;box-shadow:0 2px 6px #2164dc20}#upload:disabled,#manualSend:disabled{background:#9aa9bd;border-color:#9aa9bd;box-shadow:none;opacity:.65}@media(max-height:760px) and (min-width:761px){:root{--session-header-height:104px}.app-header{padding:7px 14px;grid-template-rows:auto 42px}.app-header h1{font-size:18px}.app-header p{font-size:10px;margin-top:2px}.workspace{padding:10px}.card{padding:9px}.capture-card #slot{padding:7px}#upload{padding:11px}.result-card{min-height:120px}}@media(max-height:700px) and (min-width:761px){.session-banner{gap:10px;padding:5px 9px}.session-banner strong{font-size:11px}.session-meta{gap:8px;font-size:10px}.controls{gap:6px}.card{padding:8px}.session-line{margin-bottom:5px}.capture-card #slot{padding:6px;font-size:18px}#upload{margin-top:6px;padding:9px}.secondary-actions{gap:4px;margin-top:4px}.secondary-actions button{min-height:29px}.result-card{min-height:106px}.phases{margin-bottom:4px}#status{padding:7px}}@media(max-width:1000px) and (min-width:761px){.session-meta{gap:6px}.session-meta span:last-child{max-width:145px}.session-banner strong{font-size:11px}.session-banner{gap:8px}}@media(max-width:760px){.app-header{height:auto;grid-template-rows:auto auto;padding:10px;grid-template-columns:minmax(0,1fr) auto;gap:8px}.app-header h1{font-size:15px}.session-banner{flex-wrap:wrap;gap:6px}.session-meta{flex-basis:100%;order:3}.workspace{height:auto}.counters{gap:3px}.counter{padding:4px;min-width:40px}.counter strong{font-size:16px}}
+
+/* AI review is local UI preparation; production transport/policy are unchanged. */
+.camera-views{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);flex:1;min-height:0;gap:10px;padding:0 12px 10px}.camera-view{display:flex;flex-direction:column;min-width:0;min-height:0}.view-label{font-size:11px;color:#c2d1e5;padding:5px 0 8px;display:flex;justify-content:space-between;gap:6px}.camera-stage{padding:0;position:relative}.reference-stage{position:relative;flex:1;min-height:0;background:#0a1321;border-radius:7px;overflow:hidden}.reference-stage img,.reference-stage svg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.reference-stage svg{pointer-events:none}.reference-stage rect{fill:#e8324230;stroke:#ff4053;stroke-width:3;vector-effect:non-scaling-stroke}.reference-empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:14px;color:#8ea1bd;font-size:12px;line-height:1.7}.reference-meta{color:#9fb0c8;font-size:10px;overflow-wrap:anywhere;margin-top:7px;min-height:28px}.review-card{flex-shrink:0}.review-title{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:7px}.review-title h2{margin:0}.review-badge{font-size:10px;border-radius:4px;padding:3px 5px;background:#eef2f7;color:#63738a}.review-badge[data-demo="true"]{color:#815300;background:#fff0c7}.review-state{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:750}.review-dot{width:9px;height:9px;border-radius:50%;background:#95a3b6;flex-shrink:0}.review-state[data-state="analyzing"]{color:#2164dc}.review-state[data-state="analyzing"] .review-dot{background:#2164dc}.review-state[data-state="recapture"],.review-state[data-state="failed"]{color:#b42330}.review-state[data-state="recapture"] .review-dot,.review-state[data-state="failed"] .review-dot{background:#e23a49;box-shadow:0 0 0 3px #fee5e8}.review-state[data-state="reviewed"]{color:#12643a}.review-state[data-state="reviewed"] .review-dot{background:#29a163}.review-note{font-size:11px;color:#6e7f95;line-height:1.5;margin:6px 0}.review-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-top:7px}.review-stats span{font-size:10px;color:#687b94;background:#f3f6fa;padding:5px 6px;border-radius:5px}.review-stats b{display:block;font-size:15px;color:#203c60;margin-top:1px}.review-targets{font-size:11px;line-height:1.5;max-height:45px;overflow:auto;margin:6px 0 0;padding:0;list-style:none}.review-targets li{color:#aa2737}.review-tools{font-size:11px;margin-top:7px}.review-tools summary{cursor:pointer;color:#6e7f95}.review-toggle{display:flex;align-items:center;gap:6px;font-size:11px;margin:7px 0}.review-toggle input{width:14px;min-height:14px}.mock-controls{display:grid;grid-template-columns:1fr auto;gap:5px}.mock-controls select,.mock-controls button{font-size:11px;min-height:30px;padding:5px}.round-row{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#6e7f95;margin-top:7px}#captureRound{color:#2164dc;font-size:14px}#partialCapture{width:100%;margin-top:7px;min-height:33px;padding:7px;font-size:12px;color:#b42330;border-color:#e9b4ba;background:#fff5f5}.finish-policy{grid-column:1/-1;font-size:10px;color:#7a889c;margin:0;line-height:1.4}.lineage{font-size:10px;overflow-wrap:anywhere;color:#7a889c;margin-top:6px}.lineage summary{cursor:pointer}.lineage dl{margin:5px 0}.lineage dt{font-weight:600;margin-top:3px}.lineage dd{margin:0}.camera-heading{padding:10px 14px}.last-shot{min-height:74px;padding:6px 10px}.last-shot img{height:58px;width:78px}.shot-meta{font-size:10px}.camera-footer{padding:6px 12px}.review-card .hint{display:block}
+@media(min-width:761px){.controls{gap:6px}.card{padding:9px}.session-line{margin-bottom:5px}.session-options{margin-top:5px}.capture-card #slot{font-size:18px;padding:6px}#upload{font-size:15px;padding:10px;margin-top:7px}.secondary-actions{gap:5px;margin-top:6px}.secondary-actions button{min-height:29px;padding:5px;font-size:11px}#retry{grid-column:auto}.secondary-actions{grid-template-columns:1fr 1fr 1fr}.result-card{min-height:95px;flex:1 1 95px}#status{font-size:11px;padding:7px;max-height:60px}.result-card h2{margin-bottom:6px}.result-details{margin-top:5px}#modeHelp{display:none}.finish-card button,.finish-card select{min-height:31px;padding:5px}.review-note{margin:4px 0}.review-stats{margin-top:5px}.review-targets{max-height:34px}.view-label b{font-weight:500;font-size:10px}.review-tools{margin-top:5px}}
+@media(max-height:780px) and (min-width:761px){:root{--session-header-height:98px}.app-header{padding:7px 14px;grid-template-rows:auto 38px}.app-header h1{font-size:18px}.app-header p{font-size:10px;margin-top:2px}.workspace{padding:8px;gap:8px}.card{padding:7px}.controls{gap:5px}.card h2{font-size:12px}.session-card label{font-size:10px;gap:3px}#scan{padding:5px}.capture-card label{font-size:10px;gap:3px}.review-state{font-size:12px}.review-stats span{padding:3px 5px}.review-stats b{font-size:13px}.review-note{font-size:10px}.round-row{margin-top:4px}#partialCapture{margin-top:5px;min-height:29px;padding:5px}.phases span{font-size:9px;padding:3px 4px}.result-card{min-height:82px}.finish-policy{font-size:9px}.camera-heading{font-size:12px}.camera-views{padding:0 8px 8px;gap:8px}}
+@media(max-width:1050px) and (min-width:761px){.camera-views{grid-template-columns:1fr;grid-template-rows:1fr 1fr}.reference-meta{min-height:16px}.view-label{padding-bottom:4px}}
+@media(max-width:760px){.camera-panel{height:78dvh;min-height:470px}.camera-views{grid-template-columns:1fr 1fr}.review-card{order:0}.result-card{min-height:170px}}
+
+@media(max-height:820px) and (min-width:761px){.secondary-actions button{white-space:nowrap;min-height:28px;font-size:10px;padding:4px}#upload{min-height:35px;padding:8px;font-size:14px}.review-note{font-size:10px;line-height:1.4;margin:4px 0;max-height:28px;overflow:auto}.review-stats{grid-template-columns:1.4fr .8fr .8fr;gap:4px}.review-stats b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.review-stats span:first-child b{font-size:10px}.review-targets{font-size:10px;line-height:1.3;max-height:26px;margin-top:4px}.review-title{margin-bottom:5px}.review-stats span{padding:3px 5px}.review-tools{font-size:10px;margin-top:4px}.round-row{font-size:10px;margin-top:4px}#captureRound{font-size:12px}#partialCapture{font-size:11px;min-height:28px;padding:5px;margin-top:4px}.capture-card #slot{font-size:17px;padding:5px}.session-options{font-size:10px}.session-line h2{font-size:11px}.session-card label{font-size:10px}#scan{padding:4px;font-size:10px}.session-line{margin-bottom:4px}.finish-card select,.finish-card button{font-size:11px;min-height:28px;padding:4px}.finish-card label{font-size:10px;gap:3px}.finish-policy{font-size:9px;line-height:1.25}.phases{gap:3px;margin-bottom:4px}.result-card{min-height:78px}.result-card h2{font-size:11px;margin-bottom:4px}#status{max-height:45px;font-size:10px;padding:5px}}
+
+.review-state[data-state="done"]{color:#2164dc}.review-state[data-state="done"] .review-dot{background:#2164dc}#realReviewControls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;margin:4px 0;font-size:10px}#realReviewControls select,#realReviewControls button{font-size:10px;min-height:26px;padding:4px}#realReviewControls details{grid-column:1/-1;color:#657b97;max-height:100px;overflow:auto}#analysisResult{white-space:pre-wrap;overflow-wrap:anywhere;font:10px/1.4 monospace}#analysisElapsed:empty{display:none}.review-note{max-height:42px;overflow:auto}.review-stats{margin-top:4px}#reviewTargets{max-height:26px}#reviewNote{max-height:42px}@media(max-height:820px) and (min-width:761px){.review-card{padding:6px}.review-note{margin:3px 0}.review-tools{margin-top:3px}#realReviewControls details{display:none}.review-targets{max-height:13px}.result-card{min-height:64px}.camera-heading{padding:8px 12px}.controls{gap:4px}.session-options{margin-top:3px}.session-card{padding:6px}.capture-card #slot{padding:4px}#upload{padding:7px;margin-top:5px}.secondary-actions{margin-top:4px}.round-row{margin-top:3px}#partialCapture{margin-top:3px}.review-title{margin-bottom:3px}.review-stats b{font-size:11px}}
+.capture-group-label{margin-top:4px;font-size:10px}#captureGroup{font-size:10px;padding:4px;min-height:26px}#sessionFinishTop{min-height:30px;padding:5px 9px;font-size:11px;white-space:nowrap;color:#b42330}.session-banner{gap:7px}.finish-card{position:sticky;bottom:0;z-index:3;flex-shrink:0}#sessionStartTop{white-space:nowrap}
+.camera-views{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.camera-views>.camera-view:nth-child(1){order:0}.camera-views>.camera-view:nth-child(2){order:2}.current-view{order:1}.results-view{order:3;background:#f5f8fc;border-radius:7px;padding:7px;color:#233b56}.results-view .view-label{color:#233b56}.results-view p{margin:3px 0;font-size:10px}#bookList{overflow:auto;min-height:0;flex:1;margin:4px 0;padding-left:20px;font-size:11px}#bookList li{padding:5px 0;border-bottom:1px solid #dce4ef}#bookList span{display:block;color:#60728a;font-size:10px;margin-top:3px}.candidate-note{color:#60728a}#captureRoundView{font-size:10px;min-height:23px;padding:3px;margin-bottom:3px}.reference-stage #firstBookOverlay rect,.reference-stage #currentBookOverlay rect{fill:#3f9eff12;stroke:#53b5ff;stroke-width:1.5}.reference-stage #reviewOverlay rect[data-selected="true"],.reference-stage #currentRescanOverlay rect[data-selected="true"]{stroke:#ffdf65;fill:#ff405344;stroke-width:5}.file-status{display:flex;align-items:center;gap:4px;color:#9fb0c8;font-size:9px}.file-status button{font-size:9px;padding:2px 4px;min-height:20px;white-space:nowrap}.reference-meta{min-height:20px;margin-top:3px}#photoTransferState[data-tone="success"]{color:#12643a}#photoTransferState[data-tone="error"]{color:#b42330}.last-shot{min-height:54px}.last-shot img{height:40px;width:54px}.camera-footer{font-size:10px}.controls>.result-card{min-height:54px}.session-banner{flex-wrap:nowrap}@media(max-width:760px){.camera-panel{height:115dvh;min-height:780px}.session-banner{flex-wrap:wrap}}
+
+/* Presentation only: enlarge the initial image without cropping or changing SVG coordinates. */
+.camera-views{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:minmax(0,.9fr) minmax(0,1.1fr);gap:7px;padding:0 8px 6px}
+.camera-views>.camera-view:nth-child(1){grid-area:1/2/2/3}.camera-views>.camera-view:nth-child(2){grid-area:1/1/3/2}.camera-views>.current-view{grid-area:2/2/3/3}
+.camera-views>.camera-view:nth-child(2)>.view-label{font-size:14px;font-weight:750}.reference-stage{border-radius:5px}.view-label{padding:3px 0 5px;font-size:12px}
+.camera-panel>.results-view{flex:0 0 clamp(116px,16vh,180px);margin:0 8px 5px;padding:7px 10px}.results-view p{font-size:11px}#bookList{margin:3px 0;font-size:13px}#bookList span{font-size:12px;line-height:1.5}#bookList li{padding:4px 0}.results-view .candidate-note{font-size:10px}
+.demo-guidance{margin:0 8px 7px;padding:8px 12px;background:#fff3e9;color:#612315;border:1px solid #ffbe9b;border-radius:8px;flex-shrink:0}.demo-guidance>div{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px}.demo-guidance strong{font-size:17px;color:#a52228}.demo-guidance p{margin:4px 0 0;font-size:18px;line-height:1.4;font-weight:750;overflow-wrap:anywhere;max-height:100px;overflow:auto}
+#targetLocation,#targetBooks{font-size:18px;color:#9d232b}.review-stats{grid-template-columns:1fr .8fr 1.25fr}.review-stats span{padding:5px;font-size:11px}.review-stats b{font-size:16px}.review-title h2{font-size:14px}.review-state{font-size:15px}
+.recapture-progress{margin-top:8px;padding:8px;background:#eaf4ff;border:1px solid #c6defb;border-radius:7px;color:#20466d}.recapture-progress strong{display:block;font-size:13px}.recapture-progress progress{display:block;width:100%;height:12px;margin:6px 0;accent-color:#2164dc}.recapture-progress span{font-size:10px;line-height:1.4;display:block}
+.image-details,.photo-debug{font-size:10px;color:#b7c9e0;flex-shrink:0}.image-details summary,.photo-debug summary{cursor:pointer;padding:3px 0}.photo-debug{padding:0 10px}.capture-summary{font-size:10px;color:#c5d7ed;margin:3px 0}.visible-error{background:#fff0f0;color:#ad1826;border:1px solid #e7a2aa;border-radius:5px;padding:7px;font-size:12px;overflow-wrap:anywhere;max-height:100px;overflow:auto;margin:4px 0}.review-tools,.transfer-details{font-size:11px}.transfer-details>summary{cursor:pointer;color:#5c708b}.transfer-details[open]{max-height:180px;overflow:auto}
+#statusSummary{font-size:12px;font-weight:650;line-height:1.4;margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:90px;overflow:auto}#statusSummary[data-tone="error"]{color:#b42330}#statusSummary[data-tone="success"]{color:#12643a}.result-card>.hint{display:none}.controls>.result-card{flex:0 0 auto;min-height:0}.controls>.session-card .session-line{margin-bottom:3px}
+.banner-details{font-size:11px;position:relative;overflow:visible!important}.banner-details summary{cursor:pointer}.banner-details[open]>span{position:absolute;left:0;top:25px;z-index:40;padding:10px;background:white;box-shadow:0 2px 14px #0002;border-radius:6px;min-width:320px;overflow-wrap:anywhere;white-space:normal}.session-meta{overflow:visible}.session-meta>span:last-child{margin-left:auto}.session-options[open]{max-height:220px;overflow:auto}
+@media(min-width:1600px){.workspace{grid-template-columns:minmax(0,1fr) 440px}.demo-guidance p{font-size:22px}.demo-guidance strong{font-size:21px}#bookList{font-size:15px}#bookList span{font-size:13px}.recapture-progress strong{font-size:15px}.card{padding:11px}.review-stats b{font-size:19px}}
+@media(max-width:760px){.camera-panel{height:150dvh;min-height:1000px}.demo-guidance p{font-size:16px}.camera-views{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}.camera-views>.camera-view:nth-child(2){grid-area:1/1/3/2}.session-meta{max-width:100%}}
+.camera-panel>.results-view{flex-basis:clamp(140px,17vh,185px)}.camera-views{grid-template-rows:minmax(0,.8fr) minmax(0,1.2fr)}.current-view .reference-stage{min-height:60px}.current-view .visible-error{font-size:10px;line-height:1.3;max-height:32px;padding:3px 5px}#reviewError{max-height:34px;padding:4px 6px;font-size:11px}.demo-guidance p{line-height:1.3}.recapture-progress{padding:6px;margin-top:6px}.recapture-progress span{font-size:10px}
+#photoTransferState{white-space:nowrap;margin:0;font-size:11px}#analysisElapsed{margin:2px 0;font-size:10px;line-height:1.2}.recapture-progress progress{height:9px;margin:4px 0}.recapture-progress span{line-height:1.3}.photo-debug>.image-details{margin:4px 0}@media(max-height:820px){.results-view .candidate-note{display:none}}
+
+/* Viewing layout only. Existing images and SVG overlays share the same stage. */
+.camera-views{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:8px}.camera-views>.camera-view:nth-child(1){grid-area:1/1/2/2}.camera-views>.camera-view:nth-child(2),.camera-views>.current-view{grid-area:1/2/2/3}
+.camera-views[data-photo-view="latest"]>.camera-view:nth-child(2),.camera-views[data-photo-view="first"]>.current-view{visibility:hidden;pointer-events:none}
+.camera-views[data-photo-view="compare"]{grid-template-columns:repeat(3,minmax(0,1fr))}.camera-views[data-photo-view="compare"]>.current-view{grid-area:1/3/2/4}
+.camera-views>.camera-view>.view-label{min-height:23px;font-size:12px}.camera-views .camera-stage,.camera-views .reference-stage{min-height:0;cursor:zoom-in}.photo-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;padding:0 8px 5px;flex-shrink:0;color:#bdcee2;font-size:11px}.photo-view-controls{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto;gap:4px;align-items:center}.photo-view-controls button{min-height:28px;font-size:11px;padding:4px 7px;white-space:nowrap}.photo-view-controls button[aria-pressed="true"]{background:#2164dc;color:white;border-color:#5599ff}#captureRoundView{margin:0;min-height:28px;padding:4px;font-size:10px}.image-caption-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 8px 3px;min-height:19px;color:#bfd0e5;font-size:10px;flex-shrink:0}.image-caption-strip p{margin:0}.image-caption-strip .visible-error{max-height:29px;padding:2px 5px;font-size:10px}.camera-panel>.results-view{flex-basis:clamp(124px,16vh,175px)}
+#imageZoom{width:96vw;height:94dvh;max-width:none;max-height:none;padding:0;border:1px solid #445a75;border-radius:12px;background:#0b1524;color:white;overflow:hidden}#imageZoom::backdrop{background:#000b}.zoom-toolbar{height:48px;display:flex;align-items:center;gap:8px;padding:6px 12px;background:#17273c}.zoom-toolbar strong{margin-right:auto;font-size:14px}.zoom-toolbar span{font-size:12px;color:#b9cce4}.zoom-toolbar button{padding:4px 12px;min-height:32px;font-size:12px}#zoomViewport{height:calc(100% - 48px);width:100%;overflow:auto}#zoomContent{position:relative;width:100%;height:100%;min-width:100%;min-height:100%}#zoomContent>.reference-stage,#zoomContent>.camera-stage{position:relative;width:100%;height:100%;min-height:0;flex:none;padding:0;border-radius:0}#zoomContent img,#zoomContent svg{object-fit:contain}#zoomContent rect{vector-effect:non-scaling-stroke}#zoomContent .camera-stage{display:flex;align-items:center;justify-content:center}#zoomContent #preview{width:100%;height:100%;object-fit:contain}
+@media(max-width:760px){.photo-toolbar{grid-template-columns:1fr}.camera-views{grid-template-columns:1fr 1fr;grid-template-rows:1fr}.zoom-toolbar{gap:4px}.zoom-toolbar button{padding:4px 7px}.zoom-toolbar strong{font-size:11px}}
+.photo-view-controls select{color:#233b56;background:#fff}
+</style>
+<header class="app-header"><div><h1>LIBRO 카메라 촬영 및 전송 시스템</h1><p>__MODE__ · __RESOLUTION__</p></div><div class="counters" aria-label="누적 작업 횟수" title="현재 모드에 보존된 사진 작업 기준. 실패 횟수는 재시도 실패도 포함합니다."><div class="counter">촬영<strong id="captureCount">0</strong></div><div class="counter ok">접수 성공<strong id="acceptedCount">0</strong></div><div class="counter fail" title="재시도를 포함한 실패한 전송 작업 횟수">전송 실패<strong id="failedCount">0</strong></div></div><section id="sessionBanner" class="session-banner" data-state="checking" role="status" aria-live="polite"><strong id="sessionBannerText">세션 연결 확인 중 — 서버 응답 대기</strong><div class="session-meta"><details class="banner-details"><summary>세션 정보</summary><span>세션 ID <b id="sessionBannerId">—</b></span></details><span>시작 <b id="sessionBannerStarted">—</b></span></div><button id="sessionStartTop" disabled>새 세션 시작</button><button id="sessionFinishTop" disabled>세션 종료 / 중단</button></section></header>
+<main class="workspace">
+<section class="camera-panel" aria-label="실시간 카메라 미리보기">
+<div class="camera-heading"><span>실시간 카메라</span><span id="cameraConnectionShort" class="live-badge" role="status">카메라 연결 중</span></div>
+<section class="demo-guidance" aria-label="AI 재촬영 안내"><div><span>AI 재촬영 안내</span><strong id="selectedTargetSummary">대상 선택 대기</strong></div><p id="reviewInstruction" role="status">안내 대기</p></section><div class="photo-toolbar"><span>실시간 영상과 촬영 원본 · 이미지 클릭 확대</span><div class="photo-view-controls" role="group" aria-label="촬영 원본 보기"><button id="viewFirst" aria-pressed="false">최초</button><button id="viewLatest" aria-pressed="true">최신</button><button id="viewCompare" aria-pressed="false">비교</button><select id="captureRoundView" aria-label="촬영 차수별 이미지 및 분석 결과"></select><button id="zoomPhoto">확대</button></div></div><div class="camera-views" data-photo-view="latest"><div class="camera-view"><div class="view-label">실시간 카메라 <b>다음 촬영 위치 확인</b></div><div class="camera-stage"><img id="preview" alt="실시간 미리보기"></div></div><div class="camera-view"><div class="view-label">최초 촬영 이미지 <b>빨간 박스: 재촬영 대상</b></div><div class="reference-stage"><div id="referenceEmpty" class="reference-empty">촬영한 사진을 기다리고 있습니다.<br>최초 이미지 위에 대상 영역을 표시합니다.</div><img id="firstImage" alt="최초 촬영 원본 이미지" hidden><svg id="firstBookOverlay" preserveAspectRatio="xMidYMid meet" aria-label="최초 도서 검출 영역"></svg><svg id="reviewOverlay" viewBox="0 0 2592 1944" preserveAspectRatio="xMidYMid meet" role="img" aria-label="AI 재촬영 대상 영역"></svg></div></div><div class="camera-view current-view"><div class="view-label">촬영 원본 / 차수별 비교 <b id="viewRoundLabel">파랑: 도서 영역</b></div><div class="reference-stage"><div id="currentPhotoEmpty" class="reference-empty">방금 촬영한 전송 원본을 표시합니다.</div><img id="currentPhoto" hidden alt="현재 촬영 전송 원본"><svg id="currentBookOverlay" preserveAspectRatio="xMidYMid meet" aria-label="현재 도서 검출 영역"></svg><svg id="currentRescanOverlay" preserveAspectRatio="xMidYMid meet" aria-label="표시 이미지 기준 재촬영 영역"></svg></div></div></div><div class="image-caption-strip"><p id="currentCaptureSummary" class="capture-summary">새 촬영 대기</p><p id="fileWarning" class="visible-error" hidden></p></div><section class="camera-view results-view"><div class="view-label"><strong>도서별 분석 결과 · 식별 후보</strong><p id="photoTransferState" role="status">촬영 대기</p><b>개별 분석 · 최종 검수 아님</b></div><p id="bookSummary"></p><p class="candidate-note">제목·청구기호는 서버의 식별 후보입니다. 점수 기준을 임의로 적용하지 않습니다.</p><ol id="bookList" aria-label="서버 도서별 결과"></ol></section>
+<details class="photo-debug"><summary>사진·전송 기술 정보</summary><details class="image-details"><summary>최초 이미지 상세</summary><div id="referenceMeta" class="reference-meta">최초 이미지 —</div></details><details class="image-details"><summary>이미지 ID · 원본 검증 상세</summary><div id="currentPhotoMeta" class="reference-meta">현재 이미지 —</div><div class="file-status"><span id="serverFileStatus"></span><button id="serverFileRetry">원본 확인 재시도</button></div></details><span id="cameraState" class="live-badge" role="status">카메라 연결 중</span><section id="lastShot" class="last-shot" hidden aria-label="마지막 촬영 사진"><img id="lastThumbnail" alt="마지막 촬영 사진 썸네일"><div class="shot-meta"><p><strong>마지막 이미지</strong> <span id="lastImageId">—</span></p><p>촬영 <span id="lastCapturedAt">—</span></p><p>서버 접수 <span id="lastTransferredAt">—</span></p></div></section></details>
+<p class="camera-footer">파랑: 도서 검출 · 빨강: 재촬영 대상 · 노랑 테두리: 선택 대상 · 개별 분석 완료는 최종 검수 완료가 아닙니다.</p>
+</section>
+<aside class="controls" aria-label="촬영 및 전송 제어">
+<section class="card session-card">
+<div class="session-line"><h2>스캔 세션</h2><span id="sessionState">세션 없음</span></div>
+
+<details class="session-options"><summary>세션 상세 · 설정 / 복구</summary><label>서버 발급 세션 ID <input id="scan" readonly size="45"></label><p class="hint">재접속은 기존 세션 자동 복구입니다. 새 세션은 현재 작업 종료/중단 후 생성하세요. 새 일반 촬영은 같은 세션에서 별도 묶음으로 시작합니다.</p><div class="settings-grid">
+<label>로봇 ID <input id="robot" value="R001" pattern="R[0-9]{3,}"></label>
+<label>서가 ID <input id="shelf" value="R-01" pattern="[A-Z]-[0-9]{2}"></label>
+<button id="start">새 세션 생성 (기존 종료 후)</button>
+<label class="wide">복구할 서버 세션 ID <input id="resume_id"></label><button id="resume">기존 세션 복구 (사진·요청 유지)</button><button id="refresh">이미지·OCR 상태 조회</button>
+</div><div id="sessionCandidates"></div></details>
+</section>
+<section class="card capture-card">
+<label>서가 칸 ID <input id="slot" value="R-01-01" placeholder="R-01-01" pattern="[A-Z]-[0-9]{2}-[0-9]{2}"></label>
+<label class="capture-group-label">촬영 묶음 · 현재 세션/칸 전용<select id="captureGroup"><option value="">새 일반 촬영 준비</option></select></label><button id="upload" disabled>일반 촬영 및 전송 · 새 1차</button>
+<details id="qualityControls"><summary>촬영 품질 · 비교 실험 설정</summary>
+<label>촬영 방식<select id="captureMode"><option value="single">기존 단일 프레임</option><option value="best">최적 프레임 선택</option></select></label>
+<label>평가 프레임 수<select id="frameCount"><option>3</option><option>4</option><option>5</option></select></label>
+<label>품질 검사<select id="qualityPolicy"><option value="observe">검사·기록 (전송 허용)</option><option value="enforce">기준 충족 시 전송</option><option value="off">검사 끄기</option></select></label>
+<label><input id="qualityOverride" type="checkbox">보존된 품질 미달 사진 수동 전송</label>
+</details><p id="qualityResult" role="status" style="font-size:11px;max-height:48px;overflow:auto">품질 측정 대기 · 선명도 기준은 촬영 데이터로 교정하세요.</p>
+<div class="secondary-actions"><button id="capture" title="로컬 저장만 수행하며 AI 서버에는 전송하지 않습니다">사진 저장만</button><button id="new">새 서가 촬영 준비</button><button id="retry" disabled title="같은 이미지 ID와 저장된 원본으로 전송만 재시도합니다">동일 사진 재전송</button></div>
+<div class="round-row"><span>현재 촬영 차수 <strong id="captureRound">—</strong></span><span id="roundSource">실제 촬영 기록</span></div><button id="partialCapture" disabled>부분 재촬영 · AI API 연동 대기</button><p id="modeHelp"></p>
+<section id="manualPanel" hidden>
+<label>PC 이미지 <input id="file" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png"></label>
+<label>촬영 시각 (시간대 포함 ISO 8601) <input id="capturedAt" placeholder="2026-12-01T16:00:00+09:00" size="35"></label>
+<p>촬영 시각을 직접 입력하세요. 파일 수정 시각은 촬영 시각으로 자동 사용하지 않습니다.</p>
+<img id="selectedPreview" hidden alt="선택한 사진 미리보기"><button id="manualSend" disabled>선택 사진 전송</button>
+</section>
+</section>
+<section class="card review-card" aria-label="AI 분석 상태"><div class="review-title"><h2>AI 분석 · 재촬영</h2><span id="reviewBadge" class="review-badge">AI API 미연동</span></div><div id="reviewState" class="review-state" data-state="waiting" role="status" aria-live="polite"><i class="review-dot" aria-hidden="true"></i><span id="reviewStateText">분석 대기</span></div><p id="reviewError" class="visible-error" hidden></p><div class="review-stats"><span>대상 위치<b id="targetLocation">—</b></span><span>대상 권수<b id="targetBooks">—</b></span><span>남은 요청<b id="remainingRequests">—</b><small id="totalRequests">전체 —건</small></span></div><p id="analysisElapsed" class="review-note"></p><div id="realReviewControls" hidden><select id="realRescanRequest" aria-label="실제 재촬영 요청 선택"></select><button id="analysisRefresh">분석 상태 다시 확인</button></div><div class="recapture-progress"><strong id="recaptureProgressText">재촬영 요청 확인 대기</strong><progress id="recaptureProgress" max="1" value="0" aria-label="재촬영 촬영 및 서버 접수 진행"></progress><span id="recaptureAnalysisText">촬영·접수와 최종 검수는 별개입니다.</span></div><details class="review-tools"><summary>분석 상세 · 복구 / 가상 테스트</summary><p id="reviewNote" class="review-note">분석 상세 대기</p><ul id="reviewTargets" class="review-targets"></ul><label class="review-toggle"><input id="reviewMock" type="checkbox">가상 결과 사용 (실제 촬영·전송 없음)</label><div id="reviewMockControls" hidden><div class="mock-controls"><select id="reviewFixture" aria-label="가상 분석 상태"><option value="waiting">분석 대기</option><option value="analyzing">분석 중</option><option value="recapture">재촬영 필요</option><option value="reviewed">검수 완료</option><option value="failed">분석 실패</option></select><button id="applyReviewFixture">가상 결과 적용</button></div><button id="previewComplete" disabled>정상 종료 제한 미리보기</button><p id="reviewMockMessage" class="review-note"></p></div><details id="realAnalysisDetails" hidden><summary>개별 분석 결과 · 최종 통합 아님</summary><pre id="analysisResult"></pre></details><details class="lineage"><summary>이미지 연결 정보 (로컬 UI 전용)</summary><dl id="reviewLineage"></dl></details></details></section>
+<section class="card result-card" aria-label="전송 상태">
+<h2>촬영 · 저장 · 전송 상태</h2><div class="phases"><span id="capturePhase">촬영 대기</span><span id="savePhase">저장 대기</span><span id="sendPhase">전송 대기</span></div><p id="statusSummary" role="status" aria-live="polite">준비</p><details class="transfer-details"><summary>HTTP 상세 · 보존 사진 복구</summary><p id="status">준비</p>
+<div class="result-details"><pre id="ocr"></pre><div id="jobs"></div></div></details>
+<p class="hint">접수 성공은 OCR 완료와 다릅니다. 테스트 모드는 합성 이미지를 저장합니다.</p>
+</section>
+<section class="card finish-card"><label>종료 상태 <select id="finishStatus"><option>COMPLETED</option><option>INCOMPLETE</option></select></label>
+<button id="finish">세션 종료</button><p id="finishPolicy" class="finish-policy">AI 종료 제한 준비 · 현재는 기존 종료 정책 유지<br>작업 중단은 INCOMPLETE를 선택하세요.</p></section>
+</aside></main><dialog id="imageZoom" aria-labelledby="zoomTitle"><div class="zoom-toolbar"><strong id="zoomTitle">이미지 확대</strong><span id="zoomScaleLabel">화면 맞춤</span><button id="zoomOut" aria-label="이미지 축소">−</button><button id="zoomIn" aria-label="이미지 확대">＋</button><button id="zoomFit">맞춤</button><button id="zoomClose">닫기 · Esc</button></div><div id="zoomViewport"><div id="zoomContent"></div></div></dialog>
+<script>
+const $=id=>document.getElementById(id);let busy=false,active=null;
+const manualMode=__MANUAL__;let selectedURL=null;
+let pending=localStorage.getItem('camera-upload-openapi-pending');
+let audioContext=null;const sounded=new Set();let livePoll=null;
+function unlockAudio(){try{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){audioContext=audioContext||new Audio();audioContext.resume().catch(()=>{});}}catch(e){}}
+function successBeep(id){if(sounded.has(id))return;sounded.add(id);try{if(!audioContext||audioContext.state!=='running')return;const tone=audioContext.createOscillator(),gain=audioContext.createGain();tone.type='sine';tone.frequency.value=880;gain.gain.setValueAtTime(.055,audioContext.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audioContext.currentTime+.16);tone.connect(gain);gain.connect(audioContext.destination);tone.start();tone.stop(audioContext.currentTime+.17);}catch(e){}}
+document.addEventListener('pointerdown',unlockAudio,{passive:true});
+document.addEventListener('keydown',unlockAudio,{passive:true});
+function verified(j){const i=j.backend_image;return j.state==='uploaded'&&[200,202].includes(j.http_status)&&i&&i.id===j.image_id&&i.scan_session_id===j.scan_session_id&&i.slot_id===j.slot_id&&['PENDING','PROCESSING','DONE','FAILED'].includes(i.ocr_status);}
+function phase(id,text,tone='neutral'){const el=$(id);el.textContent=text;el.dataset.tone=tone;}
+function formatTime(value){if(!value)return '—';const d=new Date(value);return Number.isNaN(d.valueOf())?value:d.toLocaleString('ko-KR',{hour12:false});}
+function renderJob(j){if(!j)return;
+ const saved=j.saved_ok!==false&&j.local_file_exists!==false;
+ phase('capturePhase',j.source==='manual'?'사진 선택 완료':'촬영 성공','success');
+ phase('savePhase',saved?'저장 성공':'저장 파일 확인 필요',saved?'success':'error');
+ if(verified(j))phase('sendPhase','서버 접수 확인','success');
+ else if(j.state==='saved')phase('sendPhase','전송 안 함');
+ else if(j.state==='failed')phase('sendPhase',j.http_status?'HTTP '+j.http_status+' · 접수 미확인':'전송 실패 · 접수 미확인','error');
+ else phase('sendPhase','전송 중 · 응답 대기','sending');
+ $('lastImageId').textContent=j.image_id;
+ $('lastCapturedAt').textContent=formatTime(j.captured_at);
+ $('lastTransferredAt').textContent=verified(j)?formatTime(j.transferred_at||j.backend_image?.received_at):'접수 미확인';
+ $('lastShot').hidden=false;
+ const thumbnail='/jobs/'+encodeURIComponent(j.image_id)+'/thumbnail';
+ if($('lastThumbnail').getAttribute('src')!==thumbnail){$('lastThumbnail').src=thumbnail;}
+}
+function renderHistory(jobs){
+ window.libroReviewJobs=jobs;window.LibroReview?.sync(jobs);
+ $('captureCount').textContent=jobs.filter(j=>j.source!=='manual').length;
+ $('acceptedCount').textContent=jobs.filter(verified).length;
+ $('failedCount').textContent=jobs.reduce((sum,j)=>sum+(j.failure_count??(j.state==='failed'?1:0)),0);
+ const visible=window.LibroReview?.captures()||jobs.filter(j=>j.scan_session_id===active?.id&&j.slot_id===$('slot').value.trim());
+ const latest=[...visible].sort((a,b)=>String(a.saved_at||a.captured_at).localeCompare(String(b.saved_at||b.captured_at))).at(-1);
+ if(latest)renderJob(latest);else $('lastShot').hidden=true;
+ if(busy&&pending){const current=jobs.find(j=>j.image_id===pending);if(current)renderJob(current);}
+}
+function errorText(j){const e=j.error;return typeof e==='string'?e:[e?.message,e?.http_status?'서버 HTTP '+e.http_status:'',e?.detail].filter(Boolean).join(' · ')||'서버 접수 응답을 확인하지 못했습니다.';}
+
+let sessionGate='checking',sessionUncertain=false,sessionConfirmed=false,sessionActionPending=false;
+let sessionConnection={available:false},sessionEpoch=0,gatePolling=false,lastGateAt=0;
+function canTransfer(){return sessionGate==='active'&&!sessionActionPending&&sessionConfirmed&&!sessionUncertain&&sessionConnection.available&&active?.status==='IN_PROGRESS';}
+function syncSessionButtons(){
+ const transfer=canTransfer();$('upload').textContent=pending?'기존 사진 재전송 · 새 촬영 아님':'일반 촬영 및 전송 · 새 1차';$('upload').disabled=busy||!transfer;$('manualSend').disabled=busy||!transfer;
+ const canStart=!sessionActionPending&&!sessionUncertain&&sessionConnection.available&&(!active||['COMPLETED','INCOMPLETE'].includes(active.status));
+ $('start').disabled=busy||!canStart;$('sessionStartTop').disabled=busy||!canStart;
+ $('start').classList.toggle('start-required',sessionGate==='idle'||sessionGate==='ended');
+ $('sessionStartTop').classList.toggle('start-required',sessionGate==='idle'||sessionGate==='ended');
+ $('sessionStartTop').hidden=false;$('sessionFinishTop').disabled=busy||!active||active.status!=='IN_PROGRESS';
+ window.LibroReview?.syncControls();
+}
+function paintSessionGate(){
+ let state='checking',text='세션 연결 확인 중';
+ if(!sessionActionPending&&sessionConnection.available&&!sessionUncertain){
+  if(!active){state='idle';text='세션 시작 전';}
+  else if(sessionConfirmed&&active.status==='IN_PROGRESS'){state='active';text='세션 진행 중 — 촬영 및 전송 가능';}
+  else if(sessionConfirmed&&['COMPLETED','INCOMPLETE'].includes(active.status)){state='ended';text='세션 종료 — 새 세션 시작 필요';}
+ }
+ if(state==='checking')text=sessionActionPending?'세션 연결 확인 중 — 서버 응답 대기':'세션 연결 확인 중 — 확인 불가';
+ sessionGate=state;$('sessionBanner').dataset.state=state;$('sessionBannerText').textContent=text;
+ $('sessionBannerId').textContent=active?.id||'—';$('sessionBannerStarted').textContent=formatTime(active?.started_at);
+ syncSessionButtons();
+}
+function sessionUnknown(){sessionConnection={available:false};sessionConfirmed=false;paintSessionGate();}
+async function pollSessionGate(){
+ if(gatePolling)return;if(!navigator.onLine){sessionUnknown();return;}
+ gatePolling=true;const epoch=sessionEpoch,controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3500);
+ try{
+  const response=await fetch('/session-state',{cache:'no-store',signal:controller.signal});if(!response.ok)throw Error('Session status unavailable');
+  const result=await response.json();if(epoch!==sessionEpoch||sessionActionPending)return;
+  active=result.session||null;sessionUncertain=!!(result.uncertain||result.finish_uncertain);
+  sessionConfirmed=result.session_confirmed===true;sessionConnection=result.connection||{available:false};lastGateAt=Date.now();
+  $('scan').value=active?.id||'';$('sessionState').textContent=result.uncertain?'세션 요청 결과 불명':(active?.status||'세션 없음');
+  paintSessionGate();
+ }catch(e){if(epoch===sessionEpoch)sessionUnknown();}
+ finally{clearTimeout(timer);gatePolling=false;}
+}
+window.addEventListener('offline',()=>{sessionEpoch++;sessionUnknown();});
+window.addEventListener('online',()=>{sessionUnknown();pollSessionGate();});
+
+function setBusy(value){busy=value;for(const id of ['file','capturedAt','manualSend','capture','upload','slot','new','robot','shelf','start','resume','resume_id','finish','finishStatus','refresh'])$(id).disabled=value;$('retry').disabled=value||!pending;for(const b of $('jobs').querySelectorAll('button'))b.disabled=value;syncSessionButtons();}
+function message(text){$('status').textContent=text;}
+// Bound transport waits without retrying any POST or creating another image/session.
+async function jsonRequest(path,options={},timeout=45000){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
+ try{const r=await fetch(path,{...options,signal:controller.signal});const j=await r.json();return {r,j};}
+ catch(e){if(e.name==='AbortError')throw Error('웹 연결 응답 시간 초과 · 접수 여부는 보존된 작업에서 확인하세요');throw e;}
+ finally{clearTimeout(timer);}
+}
+let statusPromise=null;
+async function request(path,body){if(path!=='/session-status'&&statusPromise)await statusPromise.catch(()=>{});const {r,j}=await jsonRequest(path,{method:'POST',headers:{'Content-Type':'application/json','X-Camera-Capture':'1'},body:JSON.stringify(body)},path==='/session-status'?5000:45000);if(!r.ok){const e=Error([j.error||'요청 실패',j.diagnostic?.http_status?'서버 HTTP '+j.diagnostic.http_status:'',j.diagnostic?.detail].filter(Boolean).join(' · '));e.stage=j.stage;e.diagnostic=j.diagnostic;throw e;}return j;}
+let qualityRetryOf=null;
+let sessionOcrPending=true;
+function captureOptions(){return {capture_mode:$('captureMode').value,frame_count:Number($('frameCount').value),quality_policy:$('qualityPolicy').value,quality_override:$('qualityOverride').checked,quality_retry_of:qualityRetryOf};}
+function qualityResult(j){const m=j.measurement,q=m?.quality;if(!q){$('qualityResult').textContent='품질 검사 꺼짐 또는 수동 파일 · 측정 없음';return;}const state=q.passed===true?'적합':q.passed===false?'부적합':'미교정';$('qualityResult').textContent=`${state} · 품질 점수 ${q.score.toFixed(2)} · 선명도 ${q.sharpness.toFixed(2)} (${q.checks.sharpness===null?'미교정':q.checks.sharpness?'적합':'부적합'}) · 밝기 ${q.brightness.toFixed(1)} (${q.checks.brightness?'적합':'부적합'}) · 프레임 ${m.selected_frame+1}/${m.frames.length}`;}
+function show(j){renderJob(j);qualityResult(j);if(verified(j))sessionOcrPending=true;
+ if(j.state==='quality_blocked'){qualityRetryOf=j.image_id;pending=null;localStorage.removeItem('camera-upload-openapi-pending');message(j.quality_message);phase('sendPhase','품질 확인 · 전송 안 함','error');return;}
+ qualityRetryOf=null;
+ if(j.state==='saved'){message('촬영 성공 · 사진 저장 성공 · 전송 안 함 · '+j.file);return;}
+ if(verified(j)){if(pending===j.image_id){pending=null;localStorage.removeItem('camera-upload-openapi-pending');}message('사진 저장 및 전송 성공 · 이미지 접수 완료 · HTTP '+j.http_status+' · '+(j.acknowledgement_source==='ledger'?'기존 접수 기록 확인 · ':'')+j.file);successBeep(j.image_id);}
+ else{pending=j.image_id;localStorage.setItem('camera-upload-openapi-pending',pending);message('사진 저장 성공 · 전송 실패 또는 확인 대기 · '+errorText(j)+' · 같은 사진으로 재시도하세요.');}}
+async function run(action,id){if(busy)return;
+ if(action==='upload'&&!pending&&!id){
+  if(!canTransfer()){document.querySelector('.session-options').open=true;message('전송 요청 안 함 · '+(active?'현재 세션은 '+active.status+'입니다.':'진행 중 세션이 없습니다.')+' 세션 설정에서 새 세션을 시작하세요.');phase('sendPhase','세션 시작 필요','error');return;}
+  if(!new RegExp('^[A-Z]-[0-9]{2}-[0-9]{2}$').test($('slot').value.trim())){message('전송 요청 안 함 · 유효한 서가 칸 ID를 입력하세요.');return;}
+ }
+ if(action==='upload'&&!pending&&!id)window.LibroReview?.prepareNew();
+ unlockAudio();setBusy(true);message(action==='save'?'촬영 및 로컬 저장 중… (서버 전송 안 함)':'촬영·저장 확인 및 전송 중… 서버 응답 대기');
+ if(!pending&&!id){phase('capturePhase','촬영 중');phase('savePhase','저장 대기');}phase('sendPhase',action==='save'?'전송 안 함':'전송 중 · 응답 대기',action==='save'?'neutral':'sending');
+ livePoll=setInterval(()=>refreshJobs().catch(()=>{}),400);
+ try{let j;
+ if(action==='save'){j=await request('/capture',captureOptions());show(j);}
+ else{if(id)pending=id;if(!pending){pending='IMG-'+crypto.randomUUID().replaceAll('-','');localStorage.setItem('camera-upload-openapi-pending',pending);}
+ const known=(await jsonRequest('/jobs',{},3500)).j.some(j=>j.image_id===pending);
+ j=await request('/upload',known?{image_id:pending,quality_override:$('qualityOverride').checked}:{image_id:pending,scan_session_id:$('scan').value,slot_id:$('slot').value.trim(),...captureOptions()});show(j);}
+ await refreshJobs();try{await updateSession();}catch(e){$('ocr').textContent='상태 조회 실패 · 위 이미지 접수 결과는 유지됩니다.';}
+ }catch(e){message('요청 실패: '+e.message+' · 접수 성공으로 처리하지 않았습니다. 보존된 작업을 확인하세요.');phase('sendPhase','접수 미확인','error');if(e.stage==='capture')phase('capturePhase','촬영 실패','error');if(e.stage==='save')phase('savePhase','저장 실패','error');}
+ finally{clearInterval(livePoll);livePoll=null;setBusy(false);}}
+let jobsPolling=false;
+async function refreshJobs(){if(jobsPolling)return;jobsPolling=true;try{const {r,j:jobs}=await jsonRequest('/jobs',{},3500);if(!r.ok)throw Error('작업 조회 실패');renderHistory(jobs);$('jobs').replaceChildren();for(const j of jobs){if(verified(j)||j.state==='saved'||!j.image_id.startsWith('IMG-'))continue;const b=document.createElement('button');b.textContent='보존된 사진 재시도 · '+j.file+(j.http_status?' · HTTP '+j.http_status:'');b.onclick=()=>run('upload',j.image_id);b.disabled=busy;$('jobs').append(b);}}finally{jobsPolling=false;}}
+function renderSession(result){sessionOcrPending=(result.images||[]).some(j=>j.ocr_status==='PENDING'||j.ocr_status==='PROCESSING');active=result.session||null;sessionUncertain=!!(result.uncertain||result.finish_uncertain);paintSessionGate();if(result.lookup_unavailable){$('refresh').hidden=true;$('resume').hidden=true;$('resume_id').hidden=true;}$('scan').value=active?.id||'';document.querySelector('.session-options summary').textContent=active&&active.status!=='IN_PROGRESS'?'세션 설정 · 종료됨 / 새 세션 시작':'새 세션 설정 / 기존 세션 복구';$('sessionState').textContent=result.uncertain?'세션 요청 결과 불명: 서버 목록 확인 후 기존 세션 복구 (사진·요청 유지)':(active?.status||'세션 없음');
+ $('sessionCandidates').replaceChildren();for(const candidate of (result.candidates||[])){const b=document.createElement('button');b.textContent='복구 후보: '+candidate.id+' · '+candidate.robot_id+' · '+candidate.status;b.onclick=()=>{$('resume_id').value=candidate.id;};$('sessionCandidates').append(b);}
+ const labels={PENDING:'OCR 대기',PROCESSING:'OCR 처리 중',DONE:'OCR 완료',FAILED:'OCR 실패 (이미지 접수는 성공)'};
+ $('ocr').textContent=(result.images||[]).map(i=>i.id+' · '+i.slot_id+' · 이미지 접수 완료 · '+labels[i.ocr_status]).join('\n')+(result.lookup_unavailable?'\n이미지 접수 기록입니다. 실제 분석·재촬영 상태는 AI 분석 패널에서 확인하세요.':'');}
+let statusPolling=false;
+async function updateSession(){if(statusPolling)return statusPromise;if(sessionActionPending||busy)return;statusPolling=true;const epoch=sessionEpoch;statusPromise=(async()=>{try{const result=await request('/session-status',{});if(epoch===sessionEpoch&&!sessionActionPending)renderSession(result);}catch(e){if(epoch===sessionEpoch)sessionUnknown();throw e;}finally{statusPolling=false;statusPromise=null;}})();return statusPromise;}
+async function sessionAction(path,body){if(busy)return;sessionEpoch++;sessionActionPending=true;sessionConfirmed=false;paintSessionGate();setBusy(true);try{renderSession(await request(path,body));message(path==='/session-start'?'서버 발급 세션 시작 성공':path==='/session-finish'?'촬영 세션 종료 성공 · OCR 완료는 별도 확인':'세션 및 OCR 상태 확인 완료');await refreshJobs();}catch(e){sessionUnknown();message(e.message);}finally{sessionEpoch++;sessionActionPending=false;setBusy(false);paintSessionGate();pollSessionGate();}}
+function validFile(f){return f&&f.size>0&&f.size<=20971520&&/\.(jpe?g|png)$/i.test(f.name)&&(!f.type||['image/jpeg','image/png'].includes(f.type));}
+$('manualPanel').hidden=!manualMode;
+$('qualityControls').hidden=manualMode;$('capture').hidden=manualMode;$('upload').hidden=manualMode;$('preview').hidden=manualMode;
+if(manualMode)$('preview').removeAttribute('src');
+$('modeHelp').textContent=manualMode?'수동 이미지 전송 모드 · 카메라를 실행하지 않습니다.':'카메라 촬영 모드 · 파일 전송은 서버를 --manual로 실행하세요.';
+$('file').onchange=()=>{if(selectedURL)URL.revokeObjectURL(selectedURL);$('selectedPreview').hidden=true;const f=$('file').files[0];if(!validFile(f)){message('20,971,520바이트 이하 JPEG/PNG를 선택하세요.');$('file').value='';return;}selectedURL=URL.createObjectURL(f);$('selectedPreview').src=selectedURL;$('selectedPreview').hidden=false;message('사진 선택 완료. 촬영 시각과 세션·칸을 확인하세요.');};
+$('selectedPreview').onerror=()=>{message('이미지를 디코딩할 수 없습니다. 다른 JPEG/PNG를 선택하세요.');$('file').value='';$('selectedPreview').hidden=true;};
+$('manualSend').onclick=async()=>{
+ if(busy)return;
+ if(!canTransfer()){message('세션 연결이 확인된 진행 중 세션에서만 전송할 수 있습니다.');return;}
+ if(pending){message('기존 전송 작업을 같은 사진 전송 재시도로 먼저 확인하세요.');return;}
+ const f=$('file').files[0],captured=$('capturedAt').value.trim();
+ if(!validFile(f)||!/(Z|[+-]\d{2}:\d{2})$/.test(captured)||Number.isNaN(Date.parse(captured))||!active||active.status!=='IN_PROGRESS'||!new RegExp('^[A-Z]-[0-9]{2}-[0-9]{2}$').test($('slot').value.trim())){message('JPEG/PNG, 시간대가 포함된 촬영 시각, 진행 중 세션과 유효한 칸을 확인하세요.');return;}
+ unlockAudio();setBusy(true);message('선택 사진 저장 및 전송 중… 서버 응답 대기');phase('sendPhase','전송 중 · 응답 대기','sending');livePoll=setInterval(()=>refreshJobs().catch(()=>{}),400);
+ try{
+ pending='IMG-'+crypto.randomUUID().replaceAll('-','');localStorage.setItem('camera-upload-openapi-pending',pending);
+ const query=new URLSearchParams({image_id:pending,scan_session_id:active.id,slot_id:$('slot').value.trim(),captured_at:captured});
+ const signature=new Uint8Array(await f.slice(0,8).arrayBuffer());
+ const mime=signature[0]===137&&signature[1]===80?'image/png':'image/jpeg';
+ const {r,j}=await jsonRequest('/manual-upload?'+query,{method:'POST',headers:{'X-Camera-Capture':'1','Content-Type':mime},body:f});
+ if(!r.ok){if([400,403,413].includes(r.status)){pending=null;localStorage.removeItem('camera-upload-openapi-pending');}throw Error(j.error||'파일 전송 실패');}
+ show(j);$('file').value='';await refreshJobs();await updateSession();
+ }catch(e){message(e.message+' · 보존된 작업이 있으면 같은 사진으로 재시도하세요.');}finally{clearInterval(livePoll);livePoll=null;setBusy(false);}
+};
+$('sessionFinishTop').onclick=()=>{$('finish').closest('.finish-card').scrollIntoView({block:'center',behavior:'smooth'});$('finishStatus').focus();};
+$('sessionStartTop').onclick=()=>{$('start').click();};
+$('start').onclick=()=>sessionAction('/session-start',{robot_id:$('robot').value.trim(),shelf_id:$('shelf').value.trim()});
+$('resume').onclick=()=>sessionAction('/session-resume',{session_id:$('resume_id').value.trim(),robot_id:$('robot').value.trim(),shelf_id:$('shelf').value.trim()});
+$('finish').onclick=()=>sessionAction('/session-finish',{status:$('finishStatus').value});$('refresh').onclick=()=>sessionAction('/session-status',{});
+$('new').onclick=()=>{if(busy)return;qualityRetryOf=null;pending=null;localStorage.removeItem('camera-upload-openapi-pending');setBusy(false);message('새 촬영 준비 완료. 이전 실패 이미지는 보존됩니다.');};
+$('qualityPolicy').onchange=()=>{if($('qualityPolicy').value==='off')$('captureMode').value='single';};
+$('captureMode').onchange=()=>{if($('captureMode').value==='best'&&$('qualityPolicy').value==='off')$('qualityPolicy').value='observe';};
+$('slot').addEventListener('input',()=>{qualityRetryOf=null;});
+$('capture').onclick=()=>run('save');$('upload').onclick=()=>run('upload');$('retry').onclick=()=>run('upload');
+let streamRetry=null,streamDelay=1000,streamFailed=false,lastCameraSequence=null,lastCameraChange=Date.now();
+function reconnectStream(){if(manualMode||streamRetry)return;streamRetry=setTimeout(()=>{streamRetry=null;$('preview').src='/stream?reconnect='+Date.now();streamDelay=Math.min(streamDelay*2,8000);},streamDelay);}
+$('preview').onerror=()=>{streamFailed=true;$('cameraState').textContent='영상 연결 복구 중';reconnectStream();};
+$('preview').onload=()=>{streamFailed=false;streamDelay=1000;};
+let cameraPolling=false;
+async function checkCamera(){if(manualMode||cameraPolling)return;cameraPolling=true;try{
+ const {r,j:c}=await jsonRequest('/camera-status',{cache:'no-store'},3500);if(!r.ok)throw Error();
+ $('cameraState').textContent=c.available?'실시간 연결 · '+(c.restarts||0)+'회 복구':'카메라 복구 중 · 촬영 대기';
+ if(c.sequence!==lastCameraSequence){lastCameraSequence=c.sequence;lastCameraChange=Date.now();}
+ if(streamFailed||(c.managed&&c.available&&Date.now()-lastCameraChange>4000))reconnectStream();
+ }catch(e){$('cameraState').textContent='웹 연결 복구 대기';streamFailed=true;reconnectStream();}finally{cameraPolling=false;}}
+if(!manualMode){$('preview').src='/stream';checkCamera();setInterval(checkCamera,1500);}
+window.addEventListener('online',()=>{if(!manualMode){streamFailed=true;reconnectStream();}});
+setBusy(false);paintSessionGate();pollSessionGate();setInterval(()=>{if(lastGateAt&&Date.now()-lastGateAt>6000)sessionUnknown();pollSessionGate();},1500);
+refreshJobs().then(updateSession).catch(()=>{sessionUnknown();message('작업 또는 세션 상태 조회 실패. 연결을 확인하세요.');});
+setInterval(()=>{if(!busy&&active?.status==='IN_PROGRESS'&&sessionOcrPending&&!window.LibroReview?.liveSnapshot().enabled)updateSession().catch(()=>{$('ocr').textContent='OCR 상태 조회 실패. 이미지 접수 결과와는 별개입니다.';});},5000);
+</script>
+<script>
+(()=>{
+ const status=document.getElementById('status');
+ function paintStatus(){
+  const text=status.textContent;
+  status.dataset.tone=/실패|결과 불명|확인 대기|미확인|전송 요청 안 함/.test(text)?'error':/성공|접수 완료/.test(text)?'success':'neutral';
+  const summary=document.getElementById('statusSummary');summary.dataset.tone=status.dataset.tone;
+  summary.textContent=text.startsWith('사진 저장 및 전송 성공')?'사진 저장·전송 성공 · 서버 접수 확인':text;
+ }
+ new MutationObserver(paintStatus).observe(status,{childList:true,characterData:true,subtree:true});
+ paintStatus();
+ const camera=document.getElementById('cameraState');function compactCamera(){document.getElementById('cameraConnectionShort').textContent=camera.textContent.split(' · ')[0];}new MutationObserver(compactCamera).observe(camera,{childList:true,subtree:true,characterData:true});compactCamera();
+})();
+</script>
+</html>
+
+<script src="/review.js"></script>
+
+<script src="/results.js"></script>
+
+<script>
+/* Presentation controls: never capture, upload, or create/finish a session. */
+(()=>{
+ const el=id=>document.getElementById(id),views=document.querySelector('.camera-views');
+ const firstPane=el('firstImage').closest('.camera-view'),currentPane=el('currentPhoto').closest('.camera-view');
+ function view(mode){
+  views.dataset.photoView=mode;
+  for(const [id,value] of [['viewFirst','first'],['viewLatest','latest'],['viewCompare','compare']])el(id).setAttribute('aria-pressed',String(value===mode));
+  firstPane.setAttribute('aria-hidden',String(mode==='latest'));currentPane.setAttribute('aria-hidden',String(mode==='first'));
+ }
+ function selectRound(index){const select=el('captureRoundView');if(index>=0&&index<select.options.length){select.selectedIndex=index;select.dispatchEvent(new Event('change'));}}
+ el('viewFirst').onclick=()=>{selectRound(0);view('first');};
+ el('viewLatest').onclick=()=>{view('latest');selectRound(el('captureRoundView').options.length-1);};
+ el('viewCompare').onclick=()=>{selectRound(el('captureRoundView').options.length-1);view('compare');};
+ el('captureRoundView').addEventListener('change',()=>{if(views.dataset.photoView!=='compare')view('latest');});
+ let latest=el('currentPhotoMeta').textContent;
+ new MutationObserver(()=>{const next=el('currentPhotoMeta').textContent;if(next!==latest){latest=next;if(views.dataset.photoView!=='compare')view('latest');}}).observe(el('currentPhotoMeta'),{childList:true,subtree:true,characterData:true});
+ const dialog=el('imageZoom');let stage=null,marker=null,scale=1;
+ function fit(value){scale=Math.max(1,Math.min(4,value));el('zoomContent').style.width=(scale*100)+'%';el('zoomContent').style.height=(scale*100)+'%';el('zoomScaleLabel').textContent=scale===1?'화면 맞춤':Math.round(scale*100)+'%';el('zoomOut').disabled=scale===1;el('zoomIn').disabled=scale===4;}
+ function open(node,title){if(stage||!node)return;stage=node;marker=document.createComment('image stage');node.before(marker);el('zoomContent').append(node);el('zoomTitle').textContent=title;fit(1);dialog.showModal();el('zoomViewport').scrollTo(0,0);}
+ function close(){if(stage&&marker){marker.replaceWith(stage);stage=null;marker=null;}}
+ dialog.addEventListener('close',close);dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
+ el('zoomClose').onclick=()=>dialog.close();el('zoomFit').onclick=()=>{fit(1);el('zoomViewport').scrollTo(0,0);};el('zoomIn').onclick=()=>fit(scale+.5);el('zoomOut').onclick=()=>fit(scale-.5);
+ for(const [id,title] of [['preview','실시간 카메라 확대'],['firstImage','최초 촬영 원본 확대'],['currentPhoto','선택 차수 촬영 원본 확대']]){
+  const node=el(id).parentElement;node.tabIndex=0;node.setAttribute('role','button');node.setAttribute('aria-label',title);
+  node.addEventListener('click',()=>{if(!dialog.open)open(node,title);});node.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!dialog.open){e.preventDefault();open(node,title);}});
+ }
+ el('zoomPhoto').onclick=()=>open((views.dataset.photoView==='first'?el('firstImage'):el('currentPhoto')).parentElement,'촬영 원본 확대');
+ view('latest');
+})();
+</script>

@@ -1,0 +1,104 @@
+LIBRO 카메라 Windows 실행 안내
+
+준비
+1. Windows에서 기존 VS Code Remote SSH 호스트 이름을 확인합니다.
+   예: SSH config에 Host libro-pi라면 아래 libro-pi를 그대로 사용합니다.
+2. Windows 터미널에서 ssh libro-pi로 먼저 접속해 호스트 지문을 확인합니다.
+   실행기는 SSH 키 인증을 사용합니다. 비밀번호 로그인만 사용 중이라면
+   먼저 SSH 키 로그인을 설정해야 합니다. 암호화된 개인 키는 ssh-agent로 해제합니다.
+3. Pi에서 기존에 수동 실행한 카메라가 있다면 해당 터미널에서 Ctrl+C로 종료합니다.
+
+Windows에 설치
+1. VS Code 탐색기에서 /home/pi/HW/tools/windows 폴더의 파일을 다운로드합니다.
+   Install-LIBRO.cmd, Install-LIBRO.ps1, LIBRO-Camera.ps1을 Windows의 같은 폴더에 둡니다.
+2. Install-LIBRO.cmd를 더블클릭하고 VS Code SSH 호스트 이름을 입력합니다.
+   또는 다운로드 폴더에서 Windows PowerShell을 열고 실행합니다.
+
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-LIBRO.ps1 -SshHost libro-pi
+
+   libro-pi는 자신의 SSH 호스트 이름으로 바꾸세요.
+3. 바탕화면 바로가기 3개가 생깁니다.
+   LIBRO Camera - AI       임시 AI 서버
+   LIBRO Camera - Backend  기존 백엔드 서버
+   LIBRO Camera - Stop     서버 및 실행기가 만든 터널 종료
+
+사용
+- 모드에 맞는 바로가기를 실행하고 숨김 입력창에 해당 서버 API 키를 입력합니다.
+- SSH 연결, Pi 서버 실행, 8765 포트 포워딩 후 정상 응답을 확인하면 브라우저가 열립니다.
+- 기본 주소: http://127.0.0.1:8765/
+- 실행 창은 사용 중 계속 열어 둡니다.
+- 웹에서 촬영 및 전송 버튼을 누르면 기존 방식으로 원본 이미지가 전송됩니다.
+- 촬영 작업을 끝내려면 웹의 세션 종료를 사용하고, 프로그램 종료는 LIBRO Camera - Stop 바로가기를 사용합니다. Enter는 프로그램을 종료하지 않습니다.
+- Stop 바로가기로도 종료할 수 있습니다. 프로그램 종료는 세션 COMPLETED 보고를 대신하지 않습니다.
+- 모드를 바꾸려면 먼저 기존 모드를 종료합니다.
+- 저장된 종료 세션이 보이면 웹의 세션 설정에서 새 세션을 시작합니다.
+
+API 키
+- 기본값은 매번 숨김 입력이며 디스크에 저장하지 않습니다.
+- 선택적으로 Windows 사용자 계정과 PC에 묶인 DPAPI 암호화 저장을 지원합니다.
+  Windows PowerShell에서 모드별로 실행합니다.
+
+  & "$env:LOCALAPPDATA\LIBROCamera\LIBRO-Camera.ps1" -Action SaveKey -Mode ai
+  & "$env:LOCALAPPDATA\LIBROCamera\LIBRO-Camera.ps1" -Action SaveKey -Mode backend
+
+- 실행 정책으로 차단되면 powershell.exe -NoProfile -ExecutionPolicy Bypass -File
+  다음에 위 스크립트의 전체 경로와 옵션을 지정합니다.
+- 저장된 키 삭제: 위 명령의 SaveKey를 ForgetKey로 바꿉니다.
+- 키는 SSH 표준입력으로만 전달하고 Pi 프로세스 환경변수에서 사용합니다.
+  명령행 인자, HW 소스, GitHub, 사진 작업 디렉터리에 키를 기록하지 않습니다.
+- 암호화된 키는 Windows의 %LOCALAPPDATA%\LIBROCamera에만 저장됩니다.
+  다른 사용자나 PC로 파일을 복사해서 사용할 수 없습니다.
+
+포트 충돌
+- VS Code가 이미 Windows 8765 포트를 포워딩하고 있다면 그 포워딩을 닫습니다.
+- VS Code 포트를 계속 쓰려면 설치 명령 끝에 -LocalPort 8767을 붙여 설치합니다.
+  Pi 서버는 여전히 8765이고 브라우저 주소만 8767이 됩니다.
+- 실행기는 기존의 알 수 없는 프로세스를 종료하지 않습니다.
+
+Pi에서 직접 실행
+  python3 /home/pi/HW/tools/camera_launcher.py start --mode ai
+  python3 /home/pi/HW/tools/camera_launcher.py start --mode backend
+  python3 /home/pi/HW/tools/camera_launcher.py status
+  python3 /home/pi/HW/tools/camera_launcher.py stop
+
+기존 /tmp 실행기의 영구 진입점
+  python3 /home/pi/HW/tools/libro_ai_demo_start.py
+원본 /tmp 스크립트도 tools/libro_ai_demo_start.original.py에 그대로 보존합니다.
+
+보존 및 원복
+- AI: outputs/ai-demo, 기존 백엔드: outputs/openapi-preview
+- 기존 촬영/전송 코드를 변경하지 않습니다.
+- 중복 실행은 Pi 잠금으로 차단합니다. 종료 시 PID와 시작 시각을 확인합니다.
+- 기존 세션, 이미지, ledger는 삭제하지 않습니다. 결과 불명 세션은 자동 재생성하지 않습니다.
+- 백엔드 복구 후 AI를 종료하고 Backend 바로가기에서 기존 백엔드 키로 실행합니다.
+- 서버 주소는 기존 upload/client.py의 모드별 허용 주소를 사용합니다.
+- 재부팅 후 파일은 남지만 카메라 서버가 자동 시작되지는 않습니다. 바로가기로 실행합니다.
+- Windows 쪽 SSH/DPAPI/바로가기/브라우저 동작은 실제 노트북에서 최종 확인해야 합니다.
+
+2026-12-04 장시간 연결 안정화 업데이트
+기존 Windows 바로가기는 설치된 실행기를 계속 사용하므로 업데이트가 필요합니다.
+README.txt의 8번 PowerShell 명령을 실행하세요. 기존 바로가기와 암호화된 키는 보존됩니다.
+업데이트 후 SSH/Wi-Fi 연결이 끊겨도 Pi 서버는 유지되고, 실행기 창이 열려 있으면 터널을 자동 재연결합니다.
+노트북 절전 중에는 연결할 수 없으며 절전 해제 후 복구합니다. 시연 중에는 노트북 절전을 꺼 두세요.
+명시적인 프로그램 종료는 LIBRO Camera - Stop을 사용합니다. 키 입력 Enter는 종료 명령으로 처리하지 않습니다. 웹에서 세션 종료와는 별개입니다.
+기존 실행기 창은 종료 후 닫고 기존 LIBRO Camera - AI 바로가기를 다시 실행하세요.
+
+Windows 포트 충돌 해결 업데이트
+VS Code: Windows 로컬 8765 → Pi 8765 (그대로 유지)
+바탕화면 AI/Backend: Windows 로컬 8767 → Pi 8765
+바탕화면 브라우저 주소: http://127.0.0.1:8767/
+README.txt 9번 명령 블록 전체를 Windows PowerShell에 한 번 붙여 넣으세요.
+최신 실행기 다운로드·문법 확인 → 기존 프로그램 종료 → 터널 정리 → 실행기/설정 백업 및 교체 순서입니다.
+업데이트 중 기존 프로그램은 종료하지만 스캔 세션 종료 요청은 하지 않습니다.
+기존 AI/Backend/Stop 바로가기와 암호화 API 키를 그대로 사용합니다.
+이전 실행기 창이 프롬프트로 남아 있으면 닫고 기존 바로가기를 다시 여세요.
+포트 번호만 보고 SSH를 강제 종료하지 않으며 LIBRO 소유가 확인된 터널만 정리합니다.
+
+2026-12-04 키 입력 직후 종료 수정
+- 콘솔 Enter 감지를 제거했습니다. 기존 Stop 바로가기로 종료합니다.
+- API 키 입력/저장 키 불러오기를 마친 뒤 SSH 서버 시작 요청을 보냅니다.
+- 기존 Windows 업데이트 명령으로 최신 LIBRO-Camera.ps1을 설치하세요.
+- 저장된 credential-ai.clixml과 기존 바로가기/사진/세션은 보존됩니다.
+- 'hidden; not saved' 입력창은 현재 실행기 폴더에 저장 키 파일이 없을 때만 표시됩니다.
+- 저장 키 복호화 실패/서버 경로 불일치는 별도 오류로 표시합니다. 자동 덮어쓰기는 하지 않습니다.
+- connection.log의 CREDENTIAL_SOURCE saved/prompt로 자동 불러오기 여부를 확인할 수 있습니다.
