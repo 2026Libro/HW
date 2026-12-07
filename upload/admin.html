@@ -655,13 +655,13 @@ const Conn = {
 };
 setInterval(() => Conn.tick(), 1000);
 function log(t) { const l = $("log"); l.textContent += t + "\n"; l.scrollTop = l.scrollHeight; }
-/* ===== 실제 백엔드 연결 (serve_live.py가 /api를 백엔드로 넘겨 줌. 인증키는 브라우저에 두지 않음) ===== */
+/* ===== 실제 백엔드 연결 (preview.py가 /admin-api를 전달. 인증키는 서버에만 보관) ===== */
 let liveTimer = null, healthTimer = null;
 const cache = {analysis: {}, merge: {}, task: {}};
 async function getJSON(path) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), Conn.TIMEOUT_MS);
   try {
-    const res = await fetch(API + path, {signal: ctl.signal, headers: {"ngrok-skip-browser-warning": "true"}});
+    const res = await fetch(API + path, {signal: ctl.signal});
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
   } catch (err) {
@@ -829,18 +829,22 @@ function syncControls() {
   $("btnRetry").hidden = !HW.pending; $("btnRetry").disabled = HW.busy;
   $("slotIn").disabled = HW.busy;
 }
+let sessionPolling = false, sessionFailures = 0;
 async function pollSession() {
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 5000);
+  if (sessionPolling) return;
+  sessionPolling = true;
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 30000);
   try {
     const res = await fetch("/session-state", {cache: "no-store", signal: ctl.signal});
     if (!res.ok) throw new Error("HTTP " + res.status);
     const r = await res.json();
+    sessionFailures = 0;
     const before = HW.session && HW.session.id;
     HW.session = r.session || null; HW.confirmed = r.session_confirmed === true;
     HW.uncertain = !!(r.uncertain || r.finish_uncertain); HW.connection = r.connection || {available: false};
     if ((HW.session && HW.session.id) !== before) refreshNow();
-  } catch (e) { HW.connection = {available: false}; }
-  finally { clearTimeout(timer); syncControls(); }
+  } catch (e) { if (++sessionFailures >= 3) HW.connection = {available: false}; }
+  finally { clearTimeout(timer); sessionPolling = false; syncControls(); }
 }
 function fillOrig(d) {
   const sel = $("origSel"), keep = sel.value;

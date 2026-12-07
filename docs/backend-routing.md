@@ -83,3 +83,11 @@ python3 tools/verify_camera_quality.py --camera --output outputs/camera-quality-
 - 실제 USB 카메라: 2592×1944 사진 3장 모두 로컬 Mock 백엔드 HTTP 202, 저장/전송 원본 바이트 일치, 스트림 14프레임, 세션 COMPLETED. 전원 상태는 전후 `throttled=0x0`. 결과는 `outputs/backend-only-camera-check/report.json`에 보존하고 사진·DB·출력은 Git에서 제외한다.
 - 운영 백엔드 API 키가 실행 환경에 없어 새 실제 백엔드 세션/업로드/AI 분석/부분 재촬영/종료는 미검증이다. Windows PowerShell 실행 환경도 없어 Windows 설치/바로가기는 현장 검증이 필요하다.
 - Python compileall, `git diff --check` 통과. 기존 원격 주소 허용 정책과 백엔드의 비동기 분석/촬영 종료 정책은 유지한다.
+
+## 관리자 화면 브랜치 반영 (PR #10)
+
+`feature/9-hw-admin-ui`에도 백엔드 전용 변경을 반영했다. `/admin`의 세션 상태 조회는 30초까지 기다리고, 중복 조회를 막으며, 3회 연속 실패 후에만 연결 불가로 표시한다. 성공 시 실패 횟수를 초기화한다. 관리자 화면의 백엔드 조회는 기존 허용 목록 프록시를 사용하고 브라우저의 ngrok 우회 헤더는 제거했다.
+
+관리자 화면과 허용된 백엔드 프록시, 허용 목록 밖 경로 거부, Chromium의 실패 횟수·복구·중복 요청 방지를 자동 테스트로 확인했다. 실제 카메라를 이용한 `/admin`의 분석 결과→부분 재촬영 전체 흐름과 새 운영 백엔드 업로드는 이번 작업에서 검증하지 않았다.
+
+PR 브랜치 전체 회귀 테스트 121개 통과(132.329초, skip 없음). Python compileall과 `git diff --check`도 통과했다.
