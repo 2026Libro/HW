@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Libro 촬영 관리자</title>
+<style>
+*{box-sizing:border-box}
+:root{
+  --ink:#1f2723;--muted:#5d6a62;--line:#dde3df;--bg:#f4f6f5;--card:#fff;
+  --ok:#2f7a4a;--ok-bg:#e3f1e7;
+  --order:#b86200;--order-bg:#fcefdc;
+  --shelf:#c0352b;--shelf-bg:#fbe4e1;
+  --rescan:#2b62a8;--rescan-bg:#e2ecf8;
+  --review:#7a4fa3;--review-bg:#efe6f7;
+  --none:#6b7280;--none-bg:#eceef0;
+}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-size:14px}
+button,select{font:inherit}
+.top{display:flex;align-items:center;gap:16px;padding:12px 20px;background:#26302a;color:#eef2ef}
+.top h1{font-size:17px;margin:0;font-weight:700}
+.top .meta{font-size:12.5px;color:#b9c4bc;display:flex;gap:14px;flex-wrap:wrap}
+.top .meta b{color:#eef2ef;font-weight:600}
+.top .grow{flex:1}
+.conn{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;background:#334038}
+.conn i{width:9px;height:9px;border-radius:50%;background:#7bd389}
+.conn.slow i{background:#f2b84b}.conn.down i{background:#ff7a6b}
+.conn small{font-weight:400;color:#b9c4bc}
+.file{font-size:12.5px;color:#cfd8d2;border:1px solid #4a574e;border-radius:6px;padding:5px 10px;cursor:pointer}
+.file input{display:none}
+
+main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(380px,1fr);gap:16px;padding:16px 20px 24px;max-width:1600px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px}
+.card>h2{font-size:14.5px;margin:0;padding:12px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.card>h2 .sub{font-weight:400;color:var(--muted);font-size:12.5px}
+.card>h2 .right{margin-left:auto;display:flex;gap:6px}
+
+/* 사진 */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:4px 10px;font-size:12.5px;cursor:pointer;color:var(--muted)}
+.seg button.on{background:#26302a;color:#fff}
+.photo{position:relative;margin:12px;border-radius:6px;overflow:hidden;background:#222}
+.photo img{display:block;width:100%;height:auto}
+.box{position:absolute;border:2px solid;border-radius:3px;cursor:pointer}
+.box span{position:absolute;left:-2px;top:-19px;font-size:11px;font-weight:700;color:#fff;padding:1px 4px;border-radius:3px 3px 3px 0;white-space:nowrap}
+.box.dim{opacity:.25}
+.box.hl{outline:3px solid #fff;outline-offset:1px;z-index:2}
+.area{position:absolute;border:2px dashed #ffd54a;background:rgba(255,213,74,.12);border-radius:4px;cursor:pointer}
+.area span{position:absolute;left:0;bottom:-21px;background:#ffd54a;color:#3a2f00;font-size:11px;font-weight:700;padding:1px 5px;border-radius:0 0 3px 3px;white-space:nowrap}
+.area.hl{background:rgba(255,213,74,.3);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:12px;padding:0 14px 12px;font-size:12.5px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+/* 요약 */
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px}
+.tile{border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:84px}
+.tile .k{font-size:12.5px;color:var(--muted)}
+.tile .v{font-size:26px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.tile .v small{font-size:13px;font-weight:400;margin-left:2px}
+.tile .na{font-size:15px;font-weight:600;color:var(--none);margin-top:10px}
+.tile .note{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.35}
+.tile.alert{border-color:#efb8b1;background:#fff8f7}.tile.alert .v{color:var(--shelf)}
+.tile.warn{border-color:#f0d2a6;background:#fffaf2}.tile.warn .v{color:var(--order)}
+.mix{padding:0 12px 12px}
+.bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:#eef0ef}
+.bar div{height:100%}
+.mixlg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:12.5px}
+.mixlg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.mixlg b{font-variant-numeric:tabular-nums}
+.scope{margin:0 12px 12px;font-size:12px;color:var(--muted);background:#f6f8f7;border-radius:6px;padding:8px 10px;line-height:1.5}
+
+/* 목록 */
+.tabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:none;padding:10px 10px 9px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;font-weight:600}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--ink)}
+.tabs .cnt{font-weight:400;margin-left:3px}
+.filters{display:flex;gap:6px;flex-wrap:wrap;padding:10px 12px 4px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;color:var(--muted)}
+.chip.on{border-color:var(--ink);color:var(--ink);font-weight:600}
+.list{max-height:520px;overflow:auto;padding:4px 0 8px}
+table{width:100%;border-collapse:collapse}
+th{position:sticky;top:0;background:#fff;text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid #eef1ef;vertical-align:top;font-size:13px}
+tr.row{cursor:pointer}
+tr.row:hover td,tr.row.hl td{background:#f4f8f5}
+td.no{color:var(--muted);font-variant-numeric:tabular-nums;width:34px}
+.call{font-family:Consolas,"Cascadia Mono",monospace;font-size:12.5px;white-space:nowrap}
+.title{color:var(--muted);font-size:12px;margin-top:2px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{display:inline-block;font-size:12px;font-weight:700;border-radius:4px;padding:2px 7px;white-space:nowrap}
+.why{font-size:12px;color:var(--muted);margin-top:3px}
+.req{padding:10px 14px;border-bottom:1px solid #eef1ef;cursor:pointer}
+.req:hover,.req.hl{background:#fffbea}
+.req .hd{display:flex;align-items:center;gap:8px}
+.req .hd b{font-size:13.5px}
+.req .pri{font-size:11.5px;font-weight:700;color:#a3361f;border:1px solid #efb8b1;border-radius:4px;padding:0 5px}
+.req .st{margin-left:auto;font-size:12px;font-weight:600;border-radius:4px;padding:2px 7px;background:var(--rescan-bg);color:var(--rescan)}
+.req .ins{margin-top:5px;font-size:13px;line-height:1.45}
+.req .tg{margin-top:5px;font-size:12px;color:var(--muted)}
+.req .tg .call{font-size:12px}
+.req .how{display:inline-block;margin-top:5px;font-size:11.5px;background:#f1f3f2;border-radius:4px;padding:1px 6px;color:#3b4740}
+.empty{padding:28px 14px;text-align:center;color:var(--muted)}
+
+/* 연결 규칙 */
+.rules{grid-column:1/-1}
+.rules .body{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:12px 14px 14px}
+.rules ol{margin:0;padding-left:18px;line-height:1.7}
+.rules code{font-family:Consolas,monospace;font-size:12.5px;background:#f1f3f2;padding:0 4px;border-radius:3px}
+.sim{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.sim .btns{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.sim button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12.5px}
+.log{font-family:Consolas,monospace;font-size:12px;background:#1f2723;color:#d6e2da;border-radius:6px;padding:8px 10px;height:132px;overflow:auto;line-height:1.5}
+@media (max-width:1100px){main{grid-template-columns:1fr}.rules .body{grid-template-columns:1fr}.tiles{grid-template-columns:repeat(2,1fr)}}
+
+/* ---- v2 추가: 단계 표시, 분할 화면, 인출 작업 ---- */
+.src{font-size:12.5px;border:1px solid #4a574e;background:#334038;color:#eef2ef;border-radius:6px;padding:4px 8px;max-width:300px}
+.srcnote{font-size:11.5px;color:#f2c36b;margin-left:-8px}
+.steps{display:flex;gap:4px;padding:10px 14px 0;flex-wrap:wrap}
+.steps span{font-size:12px;padding:3px 10px;border-radius:999px;background:#eef1ef;color:var(--muted)}
+.steps span.done{background:#dcebdf;color:var(--ok)}
+.steps span.now{background:#26302a;color:#fff;font-weight:700}
+.panes{display:grid;grid-template-columns:1fr;gap:10px;margin:12px}
+.panes.split{grid-template-columns:1fr 1fr}
+.pane .cap{font-size:12.5px;color:var(--muted);margin:0 0 6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pane .cap b{color:var(--ink)}
+.panes .photo{margin:0}
+.target{position:absolute;border:3px solid #ffd54a;box-shadow:0 0 0 9999px rgba(0,0,0,.38);border-radius:4px;pointer-events:none;z-index:3}
+.target span{position:absolute;left:-3px;top:-22px;background:#ffd54a;color:#3a2f00;font-size:11px;font-weight:700;padding:1px 6px;border-radius:3px 3px 3px 0;white-space:nowrap}
+.nophoto{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;color:#c9cfcb;font-size:13px;text-align:center;padding:20px;line-height:1.6}
+.rinfo{margin:0 12px 12px;border:1px solid #f0dc8c;background:#fffbea;border-radius:8px;padding:9px 12px;font-size:13px;line-height:1.55}
+.rinfo b{font-weight:700}
+.tag{display:inline-block;font-size:11px;border-radius:4px;padding:0 5px;margin-left:4px;background:#eef1ef;color:#3b4740;font-weight:600;vertical-align:1px}
+.tag.merged{background:#e2ecf8;color:var(--rescan)}
+.st2{font-size:12px;font-weight:700;border-radius:4px;padding:2px 7px;white-space:nowrap}
+.s-wait{background:#eef0ef;color:#4b5550}.s-move{background:#e2ecf8;color:var(--rescan)}.s-shoot{background:#dfe9fb;color:#1d4f9a}
+.s-ai{background:#efe6f7;color:var(--review)}.s-done{background:var(--ok-bg);color:var(--ok)}.s-fail{background:var(--shelf-bg);color:var(--shelf)}
+.s-max{background:#fcefdc;color:var(--order)}.s-skip{background:#eef0ef;color:#7b847f}
+.att{font-size:11.5px;font-weight:700;color:#3b4740;background:#f1f3f2;border-radius:4px;padding:1px 6px}
+.ret{padding:11px 14px;border-bottom:1px solid #eef1ef;cursor:pointer}
+.ret:hover,.ret.hl{background:#f4f8f5}
+.ret .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ret .hd .st2{margin-left:auto}
+.ret .grid{display:grid;grid-template-columns:86px 1fr;gap:3px 10px;margin-top:7px;font-size:12.5px}
+.ret .grid dt{color:var(--muted)}.ret .grid dd{margin:0}
+.yes{color:var(--ok);font-weight:700}.no{color:var(--shelf);font-weight:700}.wait{color:var(--muted);font-weight:700}
+.recheck{margin-top:6px;font-size:12px;background:#fcefdc;color:#7a4300;border-radius:5px;padding:4px 8px}
+.tl{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tl span{font-size:11px;background:#f1f3f2;color:#3b4740;border-radius:3px;padding:1px 6px}
+.hist{font-size:11.5px;color:var(--muted);margin-top:5px}
+.info{margin:8px 12px;font-size:12px;color:var(--muted);background:#f6f8f7;border-radius:6px;padding:7px 10px;line-height:1.5}
+.top h1,.conn,.file,.top .meta span{white-space:nowrap}
+.src{max-width:250px}
+
+.sess{font-size:12.5px;padding:5px 10px;border-radius:6px;background:#334038;color:#eef2ef;white-space:nowrap}
+.sess.on{background:#2f7a4a}.sess.off{background:#6b4a1f}
+.ctl{padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.ctl label{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+.ctl input,.ctl select{border:1px solid var(--line);border-radius:6px;padding:7px 8px;font:inherit;color:var(--ink);background:#fff;min-width:0}
+.ctl .wide{grid-column:1/-1}
+.shoot{grid-column:1/-1;border:0;border-radius:8px;background:#26302a;color:#fff;font-size:16px;font-weight:700;padding:13px;cursor:pointer}
+.shoot:disabled{background:#a9b2ad;cursor:default}
+.btn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 10px;font-size:12.5px;cursor:pointer;color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}.btn.warn{color:var(--shelf);border-color:#efb8b1}
+.btn.recap{margin-top:6px;border-color:#2b62a8;color:#2b62a8;font-weight:700}
+.jobline{grid-column:1/-1;font-size:12.5px;padding:8px 10px;border-radius:6px;background:#f4f6f5;color:#3b4740;line-height:1.5}
+.jobline.ok{background:var(--ok-bg);color:var(--ok)}.jobline.err{background:var(--shelf-bg);color:var(--shelf)}.jobline.run{background:#e2ecf8;color:var(--rescan)}
+.ctl details{grid-column:1/-1;font-size:12.5px;color:var(--muted)}
+.ctl details .g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.cam{display:block;width:100%;height:auto;background:#111;min-height:120px}
+.camlabel{position:absolute;left:8px;top:8px;background:#000a;color:#fff;font-size:11.5px;padding:2px 8px;border-radius:4px;z-index:4}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Libro 촬영 관리자</h1>
+  <div class="meta" id="meta"></div>
+  <div class="grow"></div>
+  <span class="sess" id="sessBadge">세션 확인 중</span>
+  <div class="conn" id="conn"><i></i><span id="connText">연결됨</span><small id="connSub"></small></div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>촬영 사진 <span class="sub" id="photoSub"></span>
+      <span class="right"><span class="seg" id="viewSeg"><button data-v="camera">카메라</button><button data-v="books" class="on">책 판정</button><button data-v="rescan">재촬영 영역</button></span></span>
+    </h2>
+    <div class="steps" id="steps"></div>
+    <div class="panes" id="panes"></div>
+    <div class="rinfo" id="rinfo" style="display:none"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+    <section class="card">
+      <h2>촬영 <span class="sub" id="sessText">세션 확인 중</span>
+        <span class="right"><button class="btn" id="btnStart">세션 시작</button><button class="btn warn" id="btnFinish">세션 종료</button></span></h2>
+      <div class="ctl">
+        <label>서가 칸 <input id="slotIn" value="R-01-01" pattern="[A-Z]-[0-9]{2}-[0-9]{2}"></label>
+        <label>최초 사진 <select id="origSel"><option value="">가장 최근 촬영</option></select></label>
+        <button class="shoot" id="btnShoot" disabled>촬영 및 전송</button>
+        <div class="jobline" id="jobLine">촬영 대기</div>
+        <button class="btn wide" id="btnRetry" hidden>같은 사진 다시 전송 (새 촬영 아님)</button>
+        <details><summary>세션 설정 · 복구</summary><div class="g">
+          <label>로봇 ID <input id="robotIn" value="R001"></label><label>서가 ID <input id="shelfIn" value="R-01"></label>
+          <label>종료 상태 <select id="finishSel"><option value="COMPLETED">COMPLETED (정상 종료)</option><option value="INCOMPLETE">INCOMPLETE (중단)</option></select></label>
+          <label>복구할 세션 ID <input id="resumeIn" placeholder="SCAN-..."></label>
+          <button class="btn wide" id="btnResume">기존 세션 복구</button></div></details>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>검수 요약 <span class="sub" id="sumSub"></span></h2>
+      <div class="tiles" id="tiles"></div>
+      <div class="mix"><div class="bar" id="bar"></div><div class="mixlg" id="mixlg"></div></div>
+      <div class="scope" id="scope"></div>
+    </section>
+
+    <section class="card">
+      <div class="tabs" id="tabs">
+        <button data-t="books" class="on">책별 판정<span class="cnt" id="cntBooks"></span></button>
+        <button data-t="rescan">재촬영 요청<span class="cnt" id="cntRescan"></span></button>
+        <button data-t="retrieval">인출 작업<span class="cnt" id="cntRet"></span></button>
+      </div>
+      <div class="filters" id="filters"></div>
+      <div class="list" id="list"></div>
+    </section>
+  </div>
+
+  <section class="card rules">
+    <h2>연결 기록 <span class="sub">요청 제한 20초 · 3번 연속 실패해야 끊김 표시 · 분석 결과는 사진마다 한 번만 받음</span></h2>
+    <div style="padding:12px"><div class="log" id="log"></div></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ===== 표시 규칙 (AI 판정 shelf_status 그대로, UI에서 재판정하지 않음) ===== */
+const STATUS = {
+  NORMAL:          {label:"정상",       c:"--ok"},
+  WRONG_ORDER:     {label:"순서 오류",  c:"--order"},
+  WRONG_SHELF:     {label:"범위 이탈",  c:"--shelf"},
+  REVIEW_REQUIRED: {label:"확인 필요",  c:"--review"},
+  RESCAN_REQUIRED: {label:"재촬영 필요", c:"--rescan"},
+  NONE:            {label:"판정 없음",  c:"--none"},
+};
+const ORDER = ["WRONG_SHELF","WRONG_ORDER","REVIEW_REQUIRED","RESCAN_REQUIRED","NORMAL","NONE"];
+const REASON = {
+  OCR_CATALOG_AGREE_OUTSIDE_ALLOWED_RANGE:"인식한 청구기호가 도서 목록과 일치하고, 이 칸의 범위 밖입니다",
+  AMBIGUOUS_MISPLACED_BOOK:"잘못 꽂힌 책인지 확실하지 않아 사람 확인이 필요합니다",
+  INSUFFICIENT_CALL_NUMBER_EVIDENCE:"청구기호를 충분히 읽지 못했습니다",
+  INSUFFICIENT_AUTHOR_OR_IDENTITY_EVIDENCE:"저자기호나 책 정보를 충분히 확인하지 못했습니다",
+  AMBIGUOUS_CANDIDATES:"비슷한 후보 책이 여러 권입니다",
+  LOW_IDENTIFICATION_SCORE:"식별 점수가 낮습니다",
+  INSUFFICIENT_IDENTIFICATION_EVIDENCE:"식별 근거가 부족합니다",
+  MISSING_CANDIDATE_GAP:"1·2순위 후보 차이를 계산하지 못했습니다",
+  MISSING_SCORE:"점수가 없습니다",
+  REVIEW_REQUIRED:"확인 필요 판정이 포함되어 있습니다",
+  UNIDENTIFIED:"찾지 못한 책이 있습니다",
+  SHELF_ORDER_REVERSAL:"앞뒤 책과 청구기호 순서가 맞지 않습니다",
+};
+const POSITION = {LEFT:"왼쪽",CENTER_LEFT:"가운데 왼쪽",CENTER:"가운데",CENTER_RIGHT:"가운데 오른쪽",RIGHT:"오른쪽"};
+const STRATEGY = {CLOSE_UP:"가까이 찍기", CHANGE_VIEW:"위치·각도·조명 바꿔 찍기"};
+const MAX_RESCAN = 2;   // 백엔드 MAX_RESCAN_ROUNDS와 같은 값 (책·영역별 최대 재촬영 횟수)
+const ACTIVE_REQ = ["DISPATCHED","CAPTURED","ANALYZING","ANALYZED","MERGING"];
+const TASK_EVENT = {ACCEPTED:"로봇 수락", ARRIVED:"도착", POSITION_RECHECKED:"위치 재확인", GRIPPED:"책 집음",
+  STORED_IN_BASKET:"바구니 보관", COMPLETED:"완료", FAILED:"실패", CANCELLED:"취소", WITHDRAWN:"자동 취소",
+  APPROVED:"관리자 승인", CREATED:"생성"};
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const color = k => `var(${STATUS[k].c})`;
+const bg = k => `var(${STATUS[k].c}-bg)`;
+const $ = id => document.getElementById(id);
+const time = s => s ? new Date(s).toLocaleString("ko-KR", {month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "-";
+const hex = id => String(id || "").replace(/^IMG-/, "");
+
+const BUNDLE = {assets: {}, sources: []};
+const API = "/admin-api";
+const params = new URLSearchParams(location.search);
+const LIVE = true;
+const state = {src:null, data:null, view:"camera", tab:"books", filter:"ALL", hl:null};
+
+/* ===== 데이터 → 화면 모델 (백엔드 결과를 그대로 읽어 정리만 함) ===== */
+function imageSrc(id) {
+  if (!id) return null;
+  if (state.data.assets && state.data.assets[id]) return state.data.assets[id];
+  if (BUNDLE.assets[id]) return BUNDLE.assets[id];
+  return state.data.live ? `${API}/scan-images/${encodeURIComponent(id)}/file` : null;
+}
+function booksOf(image) {
+  const a = image && image.analysis;
+  const list = a && a.result && Array.isArray(a.result.books) ? a.result.books : [];
+  return list.map((b, i) => ({
+    no: b.spatial_order ?? b.order ?? i + 1,
+    key: `${image.id}:${b.anchor_id || i}`,
+    anchor: b.anchor_id || null,
+    status: STATUS[b.shelf_status] ? b.shelf_status : "NONE",
+    reason: b.shelf_status_reason || null,
+    call: b.verified_call_number || b.call_number_candidate || null,
+    verified: !!b.verified_call_number,
+    title: b.title_candidate || null,
+    box: Array.isArray(b.normalized_bbox) && b.normalized_bbox.length === 4 ? b.normalized_bbox : null,
+  })).sort((x, y) => x.no - y.no);
+}
+function inspectionFrom(result) {   // 백엔드 ScanImage.inspection과 같은 규칙: 값이 없으면 null(판정 불가), 0으로 바꾸지 않음
+  const r = result || {}, n = (h, k) => (h && Number.isInteger(h[k]) && h[k] >= 0) ? h[k] : null;
+  const rev = r.shelf_order_reversals || {};
+  return {detected_count:n(r, "book_count"), missed_detection_count:n(r, "missed_detection_count"),
+    wrong_order_count:n(rev, "count"), wrong_order_titles:(rev.reversals || []).map(x => x && x.title).filter(Boolean),
+    wrong_shelf_count:n(r.shelf_error_counts, "wrong_shelf_count")};
+}
+function model() {
+  const d = state.data, images = d.images || {};
+  const orig = images[d.original_id] || null;
+  const origBooks = booksOf(orig);
+  const byAnchor = Object.fromEntries(origBooks.filter(b => b.anchor).map(b => [b.anchor, b]));
+  const tasks = d.tasks || [], taskById = Object.fromEntries(tasks.map(t => [t.id, t]));
+  const merge = d.merge && d.merge.status === "DONE" ? d.merge : null;
+  const reqs = (d.rescan_requests || []).filter(r => r.slot_id === d.slot_id &&
+      (r.source_image_id === d.original_id || (merge && r.merge_result_id === merge.id) ||
+       (r.source_image_id && images[r.source_image_id] && images[r.source_image_id].parent_image_id === d.original_id)))
+    .map(r => ({...r, task: r.robot_task_id ? taskById[r.robot_task_id] || null : null}))
+    .sort((a, b) => a.id - b.id);
+  for (const r of reqs) {   // 같은 책·영역의 다음 회차 요청이 있으면 이 요청은 끝난 것으로 봄 (다시 찍지 않음)
+    const mine = new Set((r.raw && r.raw.target_anchors) || []);
+    r.superseded = reqs.some(o => o !== r && (o.attempt || 0) > (r.attempt || 0) &&
+      ((o.region_key && o.region_key === r.region_key) || ((o.raw && o.raw.target_anchors) || []).some(a => mine.has(a))));
+  }
+  const rescanImageOf = r => Object.values(images).filter(i => i.rescan_request_id === r.request_id && i.parent_image_id === r.source_image_id)
+    .sort((a, b) => String(b.captured_at).localeCompare(String(a.captured_at)))[0] || null;
+  for (const r of reqs) r.img = rescanImageOf(r);
+  const OPEN = r => !["RESOLVED","UNRESOLVED","FAILED","SKIPPED"].includes(r.status) && !r.superseded;
+  let current = reqs.filter(r => OPEN(r) && (ACTIVE_REQ.includes(r.status) || r.img || (r.task && ["ACCEPTED","IN_PROGRESS"].includes(r.task.status)) || r.id === HW.shooting))
+    .sort((a, b) => (rescanImageOf(b) ? 1 : 0) - (rescanImageOf(a) ? 1 : 0) || String(b.updated_at).localeCompare(String(a.updated_at)))[0] || null;
+  const phase = current ? "RESCAN" : merge ? "FINAL" : "INITIAL";
+
+  let books = origBooks, inspection = orig && orig.analysis ? (orig.analysis.inspection || inspectionFrom(orig.analysis.result)) : {};
+  if (phase === "FINAL") {
+    const raw = Object.fromEntries(((merge.ai_response && merge.ai_response.result && merge.ai_response.result.books) || [])
+      .map(b => [b.book_track_id, b]));
+    books = (merge.tracks || []).map(t => {
+      const r = raw[t.book_track_id] || {};
+      const at = (t.anchors || []).find(a => a.image_id === d.original_id);
+      const base = at ? byAnchor[at.anchor_id] : null;
+      const status = t.ai_status || r.shelf_status;
+      return {
+        key: `T:${t.book_track_id}`, track: t.book_track_id, anchor: base ? base.anchor : null,
+        status: STATUS[status] ? status : "NONE", reason: t.ai_status_reason || r.shelf_status_reason || null,
+        call: t.verified_call_number || r.verified_call_number || r.call_number_candidate || (base && base.call) || null,
+        verified: !!(t.verified_call_number || r.verified_call_number), title: r.title_candidate || (base && base.title) || null,
+        box: base ? base.box : null,   // 재촬영 사진 좌표는 쓰지 않고, 최초 사진의 같은 책 좌표만 씀
+        merged: (t.anchors || []).some(a => a.image_id !== d.original_id),
+        noOrig: !base,
+      };
+    }).sort((x, y) => (x.box ? x.box[0] : 9) - (y.box ? y.box[0] : 9)).map((b, i) => ({...b, no: i + 1}));
+    inspection = inspectionFrom(merge.ai_response && merge.ai_response.result);
+  }
+  const rescanImg = current ? rescanImageOf(current) : null;
+  const retrieval = retrievalItems(d, books, tasks, orig);
+  const completedRet = retrieval.some(x => x.task && x.task.status === "COMPLETED");
+  const activeRet = retrieval.some(x => x.task && !["COMPLETED","CANCELLED","FAILED","UNKNOWN"].includes(x.task.status));
+  let step = phase === "RESCAN" ? 1 : phase === "FINAL" ? 2 : 0;
+  if (activeRet || completedRet) step = 3;
+  if (completedRet && retrieval.some(x => x.recheck && x.recheck.image)) step = 4;
+  return {orig, origBooks, books, inspection, reqs, current, rescanImg, rescanBooks: booksOf(rescanImg), phase, merge, retrieval, step};
+}
+
+/* 재촬영 요청 상태: 백엔드 요청 상태 + 로봇 작업 상태를 화면 단계로 옮김 */
+function rescanStage(r) {
+  const t = r.task ? r.task.status : null;
+  if (r.superseded && r.status !== "RESOLVED") return ["다음 회차로 넘어감", "s-skip"];
+  switch (r.status) {
+    case "RESOLVED": return ["재촬영 완료", "s-done"];
+    case "FAILED": return ["재촬영 실패", "s-fail"];
+    case "SKIPPED": return ["생략", "s-skip"];
+    case "UNRESOLVED": return [(r.attempt || 0) >= MAX_RESCAN || /최대|MAX|LIMIT/i.test(r.status_reason || "")
+      ? "최대 재촬영 횟수 초과 · 확인 필요" : "판정 불가 · 확인 필요", "s-max"];
+    case "CAPTURED": case "ANALYZING": case "ANALYZED": case "MERGING": return ["AI 분석 중", "s-ai"];
+  }
+  if (r.id === HW.shooting) return ["촬영 중", "s-shoot"];
+  if (r.img) return r.img.ocr_status === "DONE" ? ["AI 분석 완료 · 통합 대기", "s-ai"] : r.img.ocr_status === "FAILED" ? ["AI 분석 실패", "s-fail"] : ["AI 분석 중", "s-ai"];
+  if (t === "ACCEPTED") return ["하드웨어 이동 중", "s-move"];
+  if (t === "IN_PROGRESS") return ["촬영 중", "s-shoot"];
+  if (t === "FAILED" || t === "UNKNOWN") return ["재촬영 실패", "s-fail"];
+  if (t === "CANCELLED") return ["생략", "s-skip"];
+  return ["재촬영 대기", "s-wait"];
+}
+
+/* 인출 대상: AI가 WRONG_ORDER·WRONG_SHELF로 판정한 책 + 그 책의 백엔드 인출 작업. 인출 가능 여부는 백엔드 결과만 표시 */
+function retrievalItems(d, books, tasks, orig) {
+  const ret = tasks.filter(t => t.task_type === "RETRIEVE_MISPLACED_BOOK" && t.slot_id === d.slot_id);
+  const ofBook = b => ret.filter(t => {
+    const p = t.params || {};
+    if (b.track && p.track_id === b.track) return true;
+    return b.anchor && p.anchor_id === b.anchor && String(p.observation_id || p.image_ref || "").includes(hex(d.original_id));
+  }).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)));
+  const verOf = b => (d.verifications || []).find(v => !v.superseded_by && b.anchor && v.anchor_id === b.anchor &&
+    String(v.observation_id || "").includes(hex(d.original_id)));
+  const targets = books.filter(b => b.status === "WRONG_ORDER" || b.status === "WRONG_SHELF");
+  // 판정이 바뀌어 대상에서 빠졌지만 작업 기록이 있는 책도 보여 줌 (취소 사유 확인용)
+  for (const b of books) if (!targets.includes(b) && ofBook(b).length) targets.push(b);
+  return targets.map(b => {
+    const all = ofBook(b), task = all.find(t => t.status !== "CANCELLED") || all[0] || null;
+    const v = verOf(b);
+    let elig;
+    if (task && task.status !== "CANCELLED") elig = ["yes", "가능", "백엔드 인출 조건 확인 완료"];
+    else {
+      const m = v && v.note && v.note.match(/인출 요청 자동 생성 안 함:\s*([^;]+)/);
+      if (m) elig = ["no", "불가", m[1]];
+      else if (task) elig = ["no", "불가", task.result_message || "작업 취소"];
+      else if (!v || v.sequence_status == null) elig = ["wait", "결정 전", "스캔 종료나 결과 통합 뒤 백엔드가 판단합니다"];
+      else elig = ["wait", "요청 없음", "백엔드가 인출 요청을 만들지 않았습니다"];
+    }
+    let recheck = null;
+    if (task && task.status === "COMPLETED" && task.finished_at) {
+      const after = Object.values(d.images || {}).filter(i => i.slot_id === d.slot_id && String(i.captured_at) > String(task.finished_at))
+        .sort((x, y) => String(y.captured_at).localeCompare(String(x.captured_at)))[0];
+      recheck = {image: after || null};
+    }
+    return {book: b, task, history: all.filter(t => t !== task), ver: v, elig, recheck};
+  });
+}
+function retrievalStage(t) {
+  if (!t) return ["인출 작업 없음", "s-skip"];
+  const p = t.params || {}, ev = (t.events || []).map(e => e.event_type);
+  const recheck = p.position_recheck_required;
+  switch (t.status) {
+    case "PENDING_APPROVAL": return ["인출 승인 대기", "s-wait"];
+    case "PENDING": return recheck ? ["대상 위치 재확인", "s-max"] : ["인출 작업 대기", "s-wait"];
+    case "ACCEPTED": return ["하드웨어 이동 중", "s-move"];
+    case "IN_PROGRESS": return ev.includes("STORED_IN_BASKET") ? ["바구니 보관 중", "s-shoot"] : ev.includes("GRIPPED") ? ["인출 진행 중 · 책 집음", "s-shoot"]
+      : recheck && !ev.includes("POSITION_RECHECKED") ? ["대상 위치 재확인", "s-max"] : ["인출 진행 중", "s-shoot"];
+    case "COMPLETED": return ["인출 완료", "s-done"];
+    case "FAILED": return ["인출 실패", "s-fail"];
+    case "UNKNOWN": return ["결과 불명 · 확인 필요", "s-fail"];
+    case "CANCELLED": return ["인출 작업 취소", "s-skip"];
+  }
+  return [t.status, "s-wait"];
+}
+
+/* ===== 그리기 ===== */
+let M = null;
+function renderMeta() {
+  const d = state.data, o = M.orig || {}, a = o.analysis || {}, r = a.result || {};
+  const range = r.allowed_call_range || {};
+  const rangeText = range.allowed_call_number_start ? `${range.allowed_call_number_start} ~ ${range.allowed_call_number_end}` : "범위 없음";
+  const phaseText = {INITIAL:"최초 촬영 결과", RESCAN:"재촬영 진행 중", FINAL:"통합 검수 결과"}[M.phase];
+  $("meta").innerHTML = `<span>칸 <b>${esc(d.slot_id || "-")}</b></span><span>허용 범위 <b>${esc(rangeText)}</b></span>
+    <span>촬영 <b>${esc(time(o.captured_at))}</b> · ${esc(o.capture_round || 1)}차</span><span>분석 <b>${esc(statusText(o.ocr_status))}</b></span>
+    <span>화면 <b>${phaseText}</b></span>`;
+  $("photoSub").textContent = M.phase === "FINAL" ? `통합 결과 ${M.merge.id} · 최초 사진 좌표로 표시` : (o.id || "");
+  const steps = ["최초 촬영", "재촬영", "통합 검수", "인출", "인출 후 재검수"];
+  $("steps").innerHTML = steps.map((s, i) => `<span class="${i < M.step ? "done" : i === M.step ? "now" : ""}">${i < M.step ? "✓ " : ""}${s}</span>`).join("");
+}
+const statusText = s => ({PENDING:"대기",RECEIVED:"대기",PROCESSING:"분석 중",DONE:"완료",FAILED:"실패"}[s] || s || "-");
+
+function renderSummary() {
+  const ins = M.inspection || {};
+  const tile = (k, v, cls, note) => v === null || v === undefined
+    ? `<div class="tile"><div class="k">${k}</div><div class="na">판정 불가</div><div class="note">${note || "AI가 이 항목을 판정하지 못했습니다"}</div></div>`
+    : `<div class="tile ${v > 0 ? cls : ""}"><div class="k">${k}</div><div class="v">${v}<small>권</small></div>${note ? `<div class="note">${note}</div>` : ""}</div>`;
+  const titles = Array.isArray(ins.wrong_order_titles) ? ins.wrong_order_titles : [];
+  $("tiles").innerHTML =
+    tile("전체 검출", ins.detected_count, "") +
+    tile("미검출", ins.missed_detection_count, "warn") +
+    tile("순서 오류", ins.wrong_order_count, "warn", titles.length ? titles.map(t => "《" + esc(t) + "》").join(", ") : null) +
+    tile("범위 이탈", ins.wrong_shelf_count, "alert");
+  const counts = {};
+  for (const b of M.books) counts[b.status] = (counts[b.status] || 0) + 1;
+  const total = M.books.length || 1, keys = ORDER.filter(k => counts[k]);
+  $("bar").innerHTML = keys.map(k => `<div style="width:${counts[k] / total * 100}%;background:${color(k)}" title="${STATUS[k].label} ${counts[k]}권"></div>`).join("");
+  $("mixlg").innerHTML = keys.map(k => `<span><i style="background:${color(k)}"></i>${STATUS[k].label} <b>${counts[k]}</b></span>`).join("");
+  $("sumSub").textContent = M.phase === "FINAL" ? `통합 도서 ${M.books.length}권 (최초 + 재촬영 누적)` :
+    M.phase === "RESCAN" ? `최초 촬영 ${M.books.length}권 기준 · 재촬영 결과는 통합 후 반영` : `책 ${M.books.length}권 판정 결과`;
+  $("scope").innerHTML = "'판정 불가'는 0권이라는 뜻이 아니라 아직 판정하지 못했다는 뜻입니다. 판정은 AI 결과(shelf_status)를 그대로 표시하며 화면에서 다시 판정하지 않습니다.";
+}
+
+function boxesHTML(books, opt) {
+  const pos = ([x, y, w, h]) => `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%`;
+  const order = [...books].sort((a, b) => ORDER.indexOf(b.status) - ORDER.indexOf(a.status));
+  return order.filter(b => b.box).map(b => {
+    const dim = (opt.focus && !opt.focus.includes(b.anchor)) || (state.filter !== "ALL" && opt.filter && state.filter !== b.status);
+    return `<div class="box${dim ? " dim" : ""}${state.hl === b.key ? " hl" : ""}" data-k="${esc(b.key)}" style="${pos(b.box)};border-color:${color(b.status)}"
+      title="${esc(b.no + ". " + (b.call || "청구기호 없음") + " · " + STATUS[b.status].label)}"><span style="background:${color(b.status)}${b.box[1] < 0.05 ? ";top:0;left:0;border-radius:0 0 3px 0" : ""}">${b.no}</span></div>`;
+  }).join("");
+}
+function areasHTML(reqs) {
+  const pos = ([x, y, w, h]) => `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%`;
+  return reqs.filter(r => r.raw && Array.isArray(r.raw.normalized_bbox)).map(r =>
+    `<div class="area${state.hl === "R:" + r.id ? " hl" : ""}" data-k="R:${r.id}" style="${pos(r.raw.normalized_bbox)}"><span>${esc(String(r.request_id).replace("RESCAN-", "#"))}</span></div>`).join("");
+}
+function photoHTML(imageId, inner) {
+  const src = imageSrc(imageId);
+  return `<div class="photo">${src ? `<img src="${esc(src)}" alt="서가 촬영 사진">` : `<div class="nophoto">사진 파일을 불러올 수 없어<br>위치를 표시하지 않습니다</div>`}${src ? inner : ""}</div>`;
+}
+function renderPhoto() {
+  const panes = $("panes"), info = $("rinfo");
+  const pos = ([x, y, w, h]) => `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%`;
+  $("viewSeg").style.display = M.phase === "RESCAN" ? "none" : "";
+  [...$("viewSeg").children].forEach(x => x.classList.toggle("on", x.dataset.v === state.view));
+  if (M.phase === "RESCAN") {
+    const r = M.current, raw = r.raw || {}, img = M.rescanImg, [stage] = rescanStage(r);
+    panes.className = "panes split";
+    const target = Array.isArray(raw.normalized_bbox) ? `<div class="target" style="${pos(raw.normalized_bbox)}"><span>재촬영 대상 ${esc(r.request_id)}</span></div>` : "";
+    const left = `<div class="pane"><div class="cap"><b>최초 촬영</b> ${esc(M.orig.id)}</div>${photoHTML(M.orig.id, boxesHTML(M.origBooks, {focus: raw.target_anchors || []}) + target)}</div>`;
+    let right;
+    if (img && img.ocr_status === "DONE" && img.analysis) {
+      right = `<div class="pane"><div class="cap"><b>재촬영 ${esc(img.capture_round)}차</b> ${esc(img.id)} · 이 사진 좌표 기준</div>${photoHTML(img.id, boxesHTML(M.rescanBooks, {}))}</div>`;
+    } else if (img) {
+      right = `<div class="pane"><div class="cap"><b>재촬영 ${esc(img.capture_round)}차</b> ${esc(img.id)}</div>${photoHTML(img.id, "")}<div class="cap" style="margin-top:6px">AI 분석 ${esc(statusText(img.ocr_status))} · 끝나면 검출 영역이 표시됩니다</div></div>`;
+    } else {
+      right = `<div class="pane"><div class="cap"><b>실시간 카메라</b> · ${esc(stage)} · 대상 영역을 맞춘 뒤 아래 목록의 "이 영역 재촬영"을 누르세요</div><div class="photo" data-cam></div></div>`;
+    }
+    panes.innerHTML = left + right;
+    const why = (raw.reasons || [raw.reason]).filter(Boolean).map(x => REASON[x] || x).join(" · ");
+    const targets = (raw.target_anchors || []).map(a => { const b = M.origBooks.find(x => x.anchor === a); return b ? `${b.no}. ${esc(b.call || "못 읽음")}` : esc(a); }).join(", ");
+    info.style.display = "";
+    info.innerHTML = `<b>현재 재촬영 대상</b> ${esc(r.request_id)} · ${targets || "-"}<br>
+      <b>진행 상태</b> <span class="st2 ${rescanStage(r)[1]}">${esc(stage)}</span>
+      <span class="att">${r.attempt ? `${r.attempt}/${MAX_RESCAN}회` : "횟수 정보 없음"}</span> ${esc(STRATEGY[r.capture_strategy] || "")}<br>
+      <b>사유</b> ${esc(why || "-")}`;
+  } else {
+    panes.className = "panes";
+    info.style.display = "none";
+    if (state.view === "camera" || !M.orig) {
+      panes.innerHTML = `<div class="pane"><div class="photo" data-cam><span class="camlabel">실시간 카메라</span></div></div>`;
+      placeCam(); $("legend").innerHTML = `<span>촬영 전 서가 칸이 화면에 다 들어오는지 확인하세요</span>`; return;
+    }
+    const inner = state.view === "books" ? boxesHTML(M.books, {filter: true})
+      : areasHTML(M.reqs.filter(r => !["RESOLVED","SKIPPED"].includes(r.status) && (r.source_image_id === state.data.original_id)));
+    panes.innerHTML = `<div class="pane">${photoHTML(M.orig && M.orig.id, inner)}</div>`;
+  }
+  placeCam();
+  $("legend").innerHTML = state.view === "books" || M.phase === "RESCAN"
+    ? ORDER.filter(k => k !== "NONE").map(k => `<span><i style="background:${color(k)}"></i>${STATUS[k].label}</span>`).join("") +
+      `<span>번호는 왼쪽부터 꽂힌 순서</span>` + (M.phase === "RESCAN" ? `<span><i style="background:#ffd54a"></i>재촬영 대상 영역</span>` : "")
+    : `<span><i style="background:#ffd54a"></i>AI가 다시 찍어 달라고 한 영역 (완료된 요청 제외)</span>`;
+}
+
+function renderList() {
+  $("cntBooks").textContent = M.books.length;
+  $("cntRescan").textContent = M.reqs.length;
+  $("cntRet").textContent = M.retrieval.length;
+  const box = $("list"), filters = $("filters");
+  filters.style.display = state.tab === "books" ? "" : "none";
+  if (state.tab === "books") {
+    const counts = {};
+    for (const b of M.books) counts[b.status] = (counts[b.status] || 0) + 1;
+    filters.innerHTML = [["ALL", `전체 ${M.books.length}`], ...ORDER.filter(k => counts[k]).map(k => [k, `${STATUS[k].label} ${counts[k]}`])]
+      .map(([k, t]) => `<button class="chip ${state.filter === k ? "on" : ""}" data-f="${k}">${t}</button>`).join("");
+    const shown = M.books.filter(b => state.filter === "ALL" || b.status === state.filter)
+      .sort((a, b) => state.filter === "ALL" ? (ORDER.indexOf(a.status) - ORDER.indexOf(b.status)) || a.no - b.no : a.no - b.no);
+    box.innerHTML = shown.length ? `<table><thead><tr><th>#</th><th>청구기호 · 서명</th><th>판정</th></tr></thead><tbody>` +
+      shown.map(b => `<tr class="row ${state.hl === b.key ? "hl" : ""}" data-k="${esc(b.key)}">
+        <td class="no">${b.no}</td>
+        <td><div class="call">${esc(b.call || "청구기호 못 읽음")}${b.call && !b.verified ? ` <span style="color:var(--muted);font-family:inherit;font-size:11px">추정</span>` : ""}${b.merged ? `<span class="tag merged">재촬영 반영</span>` : ""}${b.noOrig ? `<span class="tag">최초 사진에 위치 없음</span>` : ""}</div>
+            <div class="title">${esc(b.title || "-")}</div></td>
+        <td><span class="badge" style="color:${color(b.status)};background:${bg(b.status)}">${STATUS[b.status].label}</span>
+            ${b.reason ? `<div class="why">${esc(REASON[b.reason] || b.reason)}</div>` : ""}</td></tr>`).join("") + `</tbody></table>`
+      : `<div class="empty">해당하는 책이 없습니다</div>`;
+  } else if (state.tab === "rescan") {
+    const byAnchor = Object.fromEntries(M.origBooks.filter(b => b.anchor).map(b => [b.anchor, b]));
+    box.innerHTML = M.reqs.length ? `<div class="info">재촬영 횟수는 백엔드가 센 값입니다. 책·영역마다 최대 ${MAX_RESCAN}번이고, 넘으면 백엔드가 확인 필요로 넘깁니다. 완료된 요청은 다시 찍지 않습니다.</div>` +
+      M.reqs.map(r => {
+        const raw = r.raw || {}, [stage, cls] = rescanStage(r);
+        const targets = (raw.target_anchors || []).map(a => byAnchor[a] ? `<span class="call">${esc(byAnchor[a].no)}. ${esc(byAnchor[a].call || "못 읽음")}</span>` : esc(a)).join(", ");
+        const why = (raw.reasons || [raw.reason]).filter(Boolean).slice(0, 2).map(x => REASON[x] || x).join(" · ");
+        return `<div class="req ${state.hl === "R:" + r.id ? "hl" : ""}" data-k="R:${r.id}">
+          <div class="hd"><b>${esc(r.request_id)}</b><span style="color:var(--muted);font-size:12.5px">${esc(POSITION[raw.position] || raw.position || "")} · ${esc(raw.target_book_count ?? "")}권</span>
+            ${raw.priority === "HIGH" ? `<span class="pri">우선</span>` : ""}<span class="st2 ${cls}" style="margin-left:auto">${esc(stage)}</span></div>
+          <div class="ins">${esc(raw.instruction || "")}</div>
+          <div class="tg">대상 ${targets || "-"}</div>
+          <div class="tg">이유: ${esc(why || "-")}${r.status_reason ? ` · 백엔드: ${esc(r.status_reason)}` : ""}</div>
+          <span class="att">${r.attempt ? `${r.attempt}/${MAX_RESCAN}회째` : "횟수 정보 없음"}</span>
+          ${canRecapture(r) ? `<div><button class="btn recap" data-recap="${r.id}">이 영역 재촬영 (${esc(STRATEGY[r.capture_strategy] || "촬영")})</button></div>` : ""}
+          <span class="how">${esc(r.target_round)}차 촬영${r.capture_strategy ? " · " + esc(STRATEGY[r.capture_strategy] || r.capture_strategy) : ""}${r.task ? " · 로봇 작업 " + esc(r.task.status) : " · 로봇 작업 없음"}</span></div>`;
+      }).join("") : `<div class="empty">재촬영 요청이 없습니다</div>`;
+  } else {
+    box.innerHTML = `<div class="info">순서 오류·범위 이탈 판정만으로 인출하지 않습니다. 백엔드가 인출 조건을 확인하고 관리자가 승인한 작업만 로봇에 전달됩니다.</div>` +
+      (M.retrieval.length ? M.retrieval.map(x => {
+        const b = x.book, t = x.task, [stage, cls] = retrievalStage(t), p = (t && t.params) || {};
+        const ev = ((t && t.events) || []).map(e => TASK_EVENT[e.event_type] || e.event_type);
+        const recheckOn = t && p.position_recheck_required && !["COMPLETED","CANCELLED","FAILED"].includes(t.status);
+        const approval = !t || t.status === "CANCELLED" ? "-" : t.approved_at ? `승인됨 · ${esc(t.approved_by || "")} · ${esc(time(t.approved_at))}` : t.status === "PENDING_APPROVAL" ? "승인 대기" : "-";
+        const re = x.recheck ? (x.recheck.image ? `${esc(x.recheck.image.id)} · ${esc({PENDING:"AI 분석 대기",RECEIVED:"AI 분석 대기",PROCESSING:"AI 분석 중",DONE:"분석 완료",FAILED:"분석 실패"}[x.recheck.image.ocr_status] || x.recheck.image.ocr_status)}` : "재검수 촬영 대기") : null;
+        return `<div class="ret ${state.hl === b.key ? "hl" : ""}" data-k="${esc(b.key)}">
+          <div class="hd"><b class="call">${esc(b.call || "청구기호 못 읽음")}</b>
+            <span class="badge" style="color:${color(b.status)};background:${bg(b.status)}">${STATUS[b.status].label}</span>
+            <span class="st2 ${cls}">${esc(stage)}</span></div>
+          <div class="title" style="max-width:none">${esc(b.title || "-")}</div>
+          <dl class="grid">
+            <dt>위치</dt><dd>${b.box ? `최초 사진 ${b.no}번째 (사진에서 강조)` : "최초 사진에 위치 없음"}</dd>
+            <dt>판정 사유</dt><dd>${esc(REASON[b.reason] || b.reason || "-")}</dd>
+            <dt>인출 가능</dt><dd><span class="${x.elig[0]}">${esc(x.elig[1])}</span> · ${esc(x.elig[2])}</dd>
+            <dt>관리자 승인</dt><dd>${approval}</dd>
+            <dt>인출 작업</dt><dd>${t ? `${esc(t.id)} · ${esc(t.status)}${t.result_message ? " · " + esc(t.result_message) : ""}` : "없음"}</dd>
+            ${re ? `<dt>인출 후 재검수</dt><dd>${re}</dd>` : ""}
+          </dl>
+          ${recheckOn ? `<div class="recheck">대상 위치 재확인 필요: ${esc(p.position_recheck_reason || "같은 칸에서 다른 책이 빠짐")}. 빼기 전에 위치를 다시 확인합니다.</div>` : ""}
+          ${ev.length ? `<div class="tl">${ev.map(e => `<span>${esc(e)}</span>`).join("")}</div>` : ""}
+          ${x.history.length ? `<div class="hist">이전 작업 ${x.history.map(h => esc(h.id) + " " + esc(h.status)).join(", ")} (중복 작업 아님)</div>` : ""}
+        </div>`;
+      }).join("") : `<div class="empty">순서 오류·범위 이탈로 판정된 책이 없습니다</div>`);
+  }
+}
+
+function focus(key, fromPhoto) {
+  state.hl = state.hl === key ? null : key;
+  renderPhoto(); renderList();
+  if (fromPhoto && state.hl) {
+    const el = $("list").querySelector(`[data-k="${CSS.escape(key)}"]`);
+    if (el) el.scrollIntoView({block:"nearest", behavior:"smooth"});
+  }
+}
+function renderAll() {
+  if (!state.data) { M = {phase: "INITIAL", orig: null}; renderPhoto(); return; }
+  M = model();
+  if (!M.orig) { state.view = "camera"; renderPhoto(); const last = Object.values(state.data.images || {}).sort((a, b) => String(b.captured_at).localeCompare(String(a.captured_at)))[0];
+    const msg = !last ? "이 칸의 분석 결과가 아직 없습니다. 촬영 및 전송을 눌러 시작하세요." : last.ocr_status === "FAILED"
+      ? `최근 촬영 ${esc(last.id)} · AI 분석 실패: ${esc(last.ocr_error || "원인 미제공")} · 다시 촬영하세요.`
+      : `최근 촬영 ${esc(last.id)} · AI 분석 ${esc(statusText(last.ocr_status))} · 끝나면 결과가 표시됩니다.`;
+    $("tiles").innerHTML = `<div class="empty" style="grid-column:1/-1;line-height:1.6">${msg}</div>`; return; }
+  renderMeta(); renderSummary(); renderPhoto(); renderList();
+}
+function setTab(t) {
+  state.tab = t; state.hl = null;
+  if (t === "camera") { state.view = "camera"; renderPhoto(); return; }
+  if (t === "books" || t === "rescan") state.view = t;
+  [...$("tabs").children].forEach(x => x.classList.toggle("on", x.dataset.t === t));
+  [...$("viewSeg").children].forEach(x => x.classList.toggle("on", x.dataset.v === state.view));
+  renderPhoto(); renderList();
+}
+$("viewSeg").onclick = e => { const v = e.target.dataset.v; if (v) { HW.viewChosen = true; setTab(v); } };
+$("tabs").onclick = e => { const b = e.target.closest("button"); if (b) setTab(b.dataset.t); };
+$("filters").onclick = e => { const f = e.target.dataset.f; if (!f) return; state.filter = f; state.hl = null; renderPhoto(); renderList(); };
+$("list").addEventListener("click", e => { const b = e.target.closest("[data-recap]"); if (b) { e.stopPropagation(); recapture(+b.dataset.recap); } }, true);
+$("list").onclick = e => { const row = e.target.closest("[data-k]"); if (row) focus(row.dataset.k, false); };
+$("panes").onclick = e => { const el = e.target.closest("[data-k]"); if (el) focus(el.dataset.k, true); };
+
+function useSource() {}
+
+/* ===== 연결 상태: 3번 연속 실패해야 '끊김' ===== */
+const Conn = {
+  TIMEOUT_MS: 20000, INTERVAL_MS: 5000, FAIL_LIMIT: 3,
+  failures: 0, lastOk: Date.now(),
+  report(ok, why) {
+    if (ok) { this.failures = 0; this.lastOk = Date.now(); }
+    else this.failures += 1;
+    const el = $("conn");
+    el.classList.toggle("slow", !ok && this.failures < this.FAIL_LIMIT);
+    el.classList.toggle("down", this.failures >= this.FAIL_LIMIT);
+    $("connText").textContent = ok ? "연결됨" : this.failures < this.FAIL_LIMIT ? `응답 지연 · 다시 확인 중 (${this.failures}/${this.FAIL_LIMIT})` : "연결 끊김";
+    this.tick();
+    if (!ok || !this.quiet) log(`${new Date().toLocaleTimeString("ko-KR")}  ${ok ? "성공" : "실패: " + why}  → 연속 실패 ${this.failures}회 · ${$("connText").textContent}`);
+  },
+  tick() { const s = Math.round((Date.now() - this.lastOk) / 1000); $("connSub").textContent = this.failures ? `마지막 성공 ${s}초 전` : ""; },
+};
+setInterval(() => Conn.tick(), 1000);
+function log(t) { const l = $("log"); l.textContent += t + "\n"; l.scrollTop = l.scrollHeight; }
+/* ===== 실제 백엔드 연결 (serve_live.py가 /api를 백엔드로 넘겨 줌. 인증키는 브라우저에 두지 않음) ===== */
+let liveTimer = null, healthTimer = null;
+const cache = {analysis: {}, merge: {}, task: {}};
+async function getJSON(path) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), Conn.TIMEOUT_MS);
+  try {
+    const res = await fetch(API + path, {signal: ctl.signal, headers: {"ngrok-skip-browser-warning": "true"}});
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    throw new Error(err.name === "AbortError" ? "20초 안에 응답 없음" : err.message);
+  } finally { clearTimeout(timer); }
+}
+async function loadLive(src) {
+  const s = src.session, slot = src.slot;
+  const imgs = (await getJSON(`/scan-sessions/${encodeURIComponent(s)}/images`)).filter(i => i.slot_id === slot);
+  const images = Object.fromEntries(imgs.map(i => [i.id, {...i}]));
+  const firsts = imgs.filter(i => i.capture_round === 1 && !i.parent_image_id && i.ocr_status === "DONE")
+    .sort((a, b) => String(b.captured_at).localeCompare(String(a.captured_at)));
+  const originalId = src.image && images[src.image] ? src.image : (firsts[0] && firsts[0].id);
+  const reqs = (await getJSON(`/scan-sessions/${encodeURIComponent(s)}/rescan-requests`)).filter(r => r.slot_id === slot);
+  const tasks = ((await getJSON(`/tasks?scan_session_id=${encodeURIComponent(s)}&limit=100`)).items || []).filter(t => t.slot_id === slot);
+  for (const t of tasks.filter(t => t.task_type === "RETRIEVE_MISPLACED_BOOK")) {   // 인출 작업만 상세(단계 기록) 조회, 바뀐 것만
+    const c = cache.task[t.id];
+    if (!c || c.updated_at !== t.updated_at) cache.task[t.id] = await getJSON(`/tasks/${encodeURIComponent(t.id)}`);
+    Object.assign(t, {events: cache.task[t.id].events || []});
+  }
+  const merges = await getJSON(`/scan-sessions/${encodeURIComponent(s)}/slots/${encodeURIComponent(slot)}/merge-results`);
+  const cur = merges.find(m => m.is_current && m.status === "DONE");
+  let merge = null;
+  if (cur) {
+    const k = cur.id + (cur.completed_at || "");
+    if (!cache.merge[k]) cache.merge[k] = await getJSON(`/merge-results/${encodeURIComponent(cur.id)}`);
+    merge = cache.merge[k];
+  }
+  const vers = [];
+  for (let off = 0; off < 500; off += 100) {
+    const p = await getJSON(`/verifications?scan_session_id=${encodeURIComponent(s)}&slot_id=${encodeURIComponent(slot)}&latest_only=true&limit=100&offset=${off}`);
+    vers.push(...(p.items || [])); if (vers.length >= (p.total || 0) || !(p.items || []).length) break;
+  }
+  const data = {live: true, slot_id: slot, original_id: originalId, images, rescan_requests: reqs, tasks, merge, verifications: vers};
+  // 분석 결과(약 260KB)는 DONE인 사진 가운데 화면에 필요한 것만, 사진마다 한 번만 받음
+  const need = new Set([originalId]);
+  state.data = data; const m = model(); if (m.rescanImg) need.add(m.rescanImg.id);
+  for (const id of need) {
+    const im = images[id]; if (!im || im.ocr_status !== "DONE") continue;
+    if (!cache.analysis[id]) cache.analysis[id] = await getJSON(`/scan-images/${encodeURIComponent(id)}/analysis`);
+    im.analysis = cache.analysis[id];
+  }
+  return data;
+}
+function stopLive() { clearTimeout(liveTimer); clearInterval(healthTimer); liveTimer = healthTimer = null; }
+function fillSources() {}
+function startLive(src) {
+  stopLive(); state.src = src;
+  const probe = async () => { try { await getJSON("/health"); Conn.report(true); } catch (e) { Conn.report(false, e.message); } };
+  Conn.quiet = true; probe(); healthTimer = setInterval(probe, Conn.INTERVAL_MS);
+  const tick = async () => {
+    try {
+      if (src.session && src.slot) { const d = await loadLive(src); state.data = d; fillOrig(d); if (!HW.viewChosen && state.view === "camera" && d.original_id) state.view = "books"; }
+      else state.data = null;
+      if (!HW.rendering) renderAll();
+    } catch (e) { Conn.report(false, e.message); }
+    liveTimer = setTimeout(tick, 10000);
+  };
+  tick();
+}
+
+/* ===== 하드웨어 제어: 세션 · 촬영 · 재촬영 · 카메라 (preview.py 로컬 기능을 그대로 부름) ===== */
+const HW = {session: null, confirmed: false, connection: {available: false}, uncertain: false, busy: false,
+  shooting: null, pending: localStorage.getItem("libro-admin-pending"), manual: false};
+const OPTIONS = {capture_mode: "single", frame_count: 3, quality_policy: "observe", quality_override: false, quality_retry_of: null};
+const SLOT_RE = /^[A-Z]-[0-9]{2}-[0-9]{2}$/;
+const cam = document.createElement("img");
+cam.className = "cam"; cam.alt = "실시간 카메라";
+let camRetry = null;
+cam.onerror = () => { if (HW.manual) return; clearTimeout(camRetry); camRetry = setTimeout(() => { cam.src = "/stream?r=" + Date.now(); }, 2000); };
+cam.src = "/stream";
+function placeCam() {
+  const slot = document.querySelector("#panes [data-cam]");
+  if (slot && cam.parentNode !== slot) slot.prepend(cam);
+}
+
+function sessionReady() {
+  return !!(HW.session && HW.session.status === "IN_PROGRESS" && HW.confirmed && !HW.uncertain && HW.connection.available);
+}
+function canShoot() { return sessionReady() && !HW.busy && !HW.manual && SLOT_RE.test($("slotIn").value.trim()); }
+function canRecapture(r) {
+  return canShoot() && !HW.pending && !r.superseded && !r.img && ["REQUESTED", "DISPATCHED"].includes(r.status) &&
+    (!r.task || !["COMPLETED", "FAILED", "CANCELLED"].includes(r.task.status)) && (r.attempt || 1) <= MAX_RESCAN;
+}
+const newImageId = () => "IMG-" + crypto.randomUUID().replaceAll("-", "");
+function setPending(id) { HW.pending = id; id ? localStorage.setItem("libro-admin-pending", id) : localStorage.removeItem("libro-admin-pending"); }
+
+async function hwPost(path, body, timeout = 45000) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeout);
+  try {
+    const res = await fetch(path, {method: "POST", signal: ctl.signal,
+      headers: {"Content-Type": "application/json", "X-Camera-Capture": "1"}, body: JSON.stringify(body)});
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error([j.error || `HTTP ${res.status}`, j.diagnostic && j.diagnostic.detail].filter(Boolean).join(" · "));
+    return j;
+  } catch (e) {
+    throw new Error(e.name === "AbortError" ? "응답 시간 초과 · 접수 여부는 '같은 사진 다시 전송'으로 확인하세요" : e.message);
+  } finally { clearTimeout(timer); }
+}
+function jobLine(text, tone) { const el = $("jobLine"); el.textContent = text; el.className = "jobline" + (tone ? " " + tone : ""); }
+const accepted = j => j && j.state === "uploaded" && [200, 202].includes(j.http_status) && j.backend_image && j.backend_image.id === j.image_id;
+function afterJob(j, what) {
+  if (j.state === "quality_blocked") { setPending(null); jobLine(`${what}: 품질 기준 미달로 전송하지 않음 · ${j.quality_message || ""}`, "err"); return; }
+  if (accepted(j)) { setPending(null); jobLine(`${what} 완료 · ${j.image_id} 서버 접수 (HTTP ${j.http_status}) · AI 분석을 기다립니다`, "ok"); return; }
+  setPending(j.image_id);
+  const e = j.error, msg = typeof e === "string" ? e : [e && e.message, e && e.http_status ? "HTTP " + e.http_status : ""].filter(Boolean).join(" · ");
+  jobLine(`${what}: 사진은 저장됐지만 서버 접수를 확인하지 못함 · ${msg || "응답 없음"} · '같은 사진 다시 전송'을 누르세요`, "err");
+}
+
+async function shoot() {
+  if (!canShoot()) return;
+  if (HW.pending) { jobLine("먼저 '같은 사진 다시 전송'으로 이전 사진 접수를 확인하세요", "err"); return; }
+  const id = newImageId(); setPending(id);
+  HW.busy = true; syncControls(); jobLine("촬영하고 서버로 보내는 중…", "run");
+  try {
+    const j = await hwPost("/upload", {image_id: id, scan_session_id: HW.session.id, slot_id: $("slotIn").value.trim(), ...OPTIONS});
+    afterJob(j, "촬영·전송");
+    if (accepted(j)) { $("origSel").value = ""; state.view = "books"; }
+  } catch (e) { jobLine(`촬영·전송 실패: ${e.message}`, "err"); }
+  finally { HW.busy = false; syncControls(); refreshNow(); }
+}
+async function retry() {
+  if (!HW.pending || HW.busy) return;
+  HW.busy = true; syncControls(); jobLine(`같은 사진(${HW.pending}) 다시 전송 중…`, "run");
+  try { afterJob(await hwPost("/upload", {image_id: HW.pending, quality_override: false}), "재전송"); }
+  catch (e) { jobLine(`재전송 실패: ${e.message}`, "err"); if (/ID|확인/.test(e.message) && /400/.test(e.message)) setPending(null); }
+  finally { HW.busy = false; syncControls(); refreshNow(); }
+}
+async function recapture(reqPk) {
+  const r = M && M.reqs.find(x => x.id === reqPk);
+  if (!r || !canRecapture(r)) return;
+  const id = newImageId(); setPending(id);
+  HW.busy = true; HW.shooting = r.id; syncControls(); renderAll();
+  jobLine(`${r.request_id} 영역 재촬영 중 (${r.attempt || 1}/${MAX_RESCAN}회째)…`, "run");
+  try {
+    const j = await hwPost("/recapture", {...OPTIONS, image_id: id, scan_session_id: HW.session.id, slot_id: $("slotIn").value.trim(),
+      source_image_id: r.source_image_id, request_id: r.request_id});
+    afterJob(j, `${r.request_id} 재촬영`);
+  } catch (e) { jobLine(`${r.request_id} 재촬영 실패: ${e.message}`, "err"); }
+  finally { HW.busy = false; HW.shooting = null; syncControls(); refreshNow(); }
+}
+async function sessionAction(path, body, label) {
+  if (HW.busy) return;
+  HW.busy = true; syncControls(); jobLine(`${label} 요청 중…`, "run");
+  try {
+    const j = await hwPost(path, body);
+    HW.session = j.session || HW.session; jobLine(`${label} 완료${HW.session ? " · " + HW.session.id + " · " + HW.session.status : ""}`, "ok");
+  } catch (e) { jobLine(`${label} 실패: ${e.message}`, "err"); }
+  finally { HW.busy = false; await pollSession(); refreshNow(); }
+}
+
+function syncControls() {
+  const s = HW.session, ready = sessionReady();
+  const text = !HW.connection.available ? "백엔드 연결 확인 중" : HW.uncertain ? "세션 요청 결과 불명 · 복구 필요" :
+    !s ? "세션 없음 · 세션 시작을 누르세요" : s.status === "IN_PROGRESS" ? `진행 중 · ${s.id}` : `종료됨 (${s.status}) · 새 세션 필요`;
+  $("sessText").textContent = text;
+  const badge = $("sessBadge");
+  badge.textContent = ready ? "세션 진행 중" : s && s.status !== "IN_PROGRESS" ? "세션 종료됨" : "세션 없음";
+  badge.className = "sess " + (ready ? "on" : "off");
+  const canStart = !HW.busy && HW.connection.available && !HW.uncertain && (!s || s.status !== "IN_PROGRESS");
+  $("btnStart").disabled = !canStart; $("btnResume").disabled = HW.busy || !HW.connection.available;
+  $("btnFinish").disabled = HW.busy || !s || s.status !== "IN_PROGRESS";
+  $("btnShoot").disabled = !canShoot() || !!HW.pending;
+  $("btnShoot").textContent = HW.busy && !HW.shooting ? "촬영·전송 중…" : HW.manual ? "카메라 없음 (수동 모드)" : "촬영 및 전송 · 1차";
+  $("btnRetry").hidden = !HW.pending; $("btnRetry").disabled = HW.busy;
+  $("slotIn").disabled = HW.busy;
+}
+async function pollSession() {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 5000);
+  try {
+    const res = await fetch("/session-state", {cache: "no-store", signal: ctl.signal});
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const r = await res.json();
+    const before = HW.session && HW.session.id;
+    HW.session = r.session || null; HW.confirmed = r.session_confirmed === true;
+    HW.uncertain = !!(r.uncertain || r.finish_uncertain); HW.connection = r.connection || {available: false};
+    if ((HW.session && HW.session.id) !== before) refreshNow();
+  } catch (e) { HW.connection = {available: false}; }
+  finally { clearTimeout(timer); syncControls(); }
+}
+function fillOrig(d) {
+  const sel = $("origSel"), keep = sel.value;
+  const firsts = Object.values(d.images).filter(i => i.capture_round === 1 && !i.parent_image_id && i.ocr_status !== "FAILED")
+    .sort((a, b) => String(b.captured_at).localeCompare(String(a.captured_at)));
+  sel.innerHTML = `<option value="">가장 최근 촬영</option>` + firsts.map(i => `<option value="${esc(i.id)}">${esc(time(i.captured_at))} · ${esc(statusText(i.ocr_status))} · ${esc(i.id.slice(0, 12))}…</option>`).join("");
+  sel.value = firsts.some(i => i.id === keep) ? keep : "";
+}
+const liveSrc = {kind: "live", get session() { return HW.session && HW.session.id; }, get slot() { return $("slotIn").value.trim(); },
+  get image() { return $("origSel").value || null; }};
+function refreshNow() { clearTimeout(liveTimer); startLive(liveSrc); }
+
+$("btnShoot").onclick = shoot; $("btnRetry").onclick = retry;
+$("btnStart").onclick = () => sessionAction("/session-start", {robot_id: $("robotIn").value.trim(), shelf_id: $("shelfIn").value.trim()}, "세션 시작");
+$("btnFinish").onclick = () => {
+  const st = $("finishSel").value;
+  if (confirm(`세션을 ${st === "COMPLETED" ? "정상 종료" : "중단(INCOMPLETE)"}할까요? 종료 후에는 이 세션으로 촬영할 수 없습니다.`))
+    sessionAction("/session-finish", {status: st}, "세션 종료");
+};
+$("btnResume").onclick = () => sessionAction("/session-resume", {session_id: $("resumeIn").value.trim(), robot_id: $("robotIn").value.trim(), shelf_id: $("shelfIn").value.trim()}, "세션 복구");
+$("slotIn").onchange = () => { $("origSel").value = ""; state.hl = null; refreshNow(); };
+$("origSel").onchange = () => { state.hl = null; refreshNow(); };
+fetch("/camera-status", {cache: "no-store"}).then(r => r.ok ? r.json() : null).then(c => {
+  // 수동(파일) 모드는 카메라 미리보기가 없어 상태에 복구 정보(restarts)가 없고 available=false
+  if (c && c.available === false && !("restarts" in c) && c.managed === false) { HW.manual = true; cam.removeAttribute("src"); cam.alt = "카메라 없음 (수동 모드)"; syncControls(); }
+}).catch(() => {});
+
+log("관리자 화면 시작 · 요청 제한 20초, 3회 연속 실패 시 끊김");
+syncControls(); pollSession(); setInterval(pollSession, 3000);
+startLive(liveSrc);
+</script>
+</body>
+</html>

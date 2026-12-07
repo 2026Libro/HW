@@ -22,6 +22,14 @@ from .ai_review import Review
 from .client import Client, UploadError, IMAGE, SLOT, validate, new_image_id, MAX_BYTES, timestamp, APPROVED_ORIGIN
 
 PAGE = Path(__file__).with_name('preview.html').read_text()
+ADMIN_PAGE = Path(__file__).with_name('admin.html')
+# 관리자 화면이 읽는 백엔드 GET 경로 (읽기 전용)
+ADMIN_API_PATHS = (
+    r'/health', r'/tasks', r'/tasks/TASK-[A-Za-z0-9_-]+', r'/verifications',
+    r'/scan-sessions/[A-Za-z0-9_-]+/images', r'/scan-sessions/[A-Za-z0-9_-]+/rescan-requests',
+    r'/scan-sessions/[A-Za-z0-9_-]+/slots/[A-Z]-[0-9]{2}-[0-9]{2}/merge-results', r'/merge-results/[A-Za-z0-9_-]+',
+    r'/scan-images/IMG-[A-Za-z0-9_-]+/analysis', r'/scan-images/IMG-[A-Za-z0-9_-]+/file',
+)
 
 
 def upload_failure(error):
@@ -387,8 +395,29 @@ class Handler(original.CameraHandler):
         except (ConnectionError, TimeoutError, OSError):
             pass
 
+    def admin_api(self, target):
+        """관리자 화면용 백엔드 조회 통로. 허용한 GET 경로만, 인증키는 서버에만 둔다. 쓰기 요청은 받지 않는다."""
+        path, _, query = target.partition('?')
+        if not any(re.fullmatch(p, path) for p in ADMIN_API_PATHS) or not re.fullmatch(r'[A-Za-z0-9_=&.\-]*', query):
+            return self.send_bytes(404, 'application/json', b'{"error":"Not an allowed backend read"}')
+        c = self.server.jobs.client
+        reader = Client(c.origin.geturl(), c.key, c.ledger, timeout=20, retries=0, allow_remote=True)
+        try:
+            if path.endswith('/file'):
+                data, mime = reader.get_image_file(path.split('/')[2])
+                return self.send_bytes(200, mime, data)
+            status, data, _ = reader._request('GET', target)
+            return self.send_bytes(status, 'application/json; charset=utf-8', json.dumps(data, ensure_ascii=False).encode())
+        except UploadError as error:
+            body = dict(error=str(error), http_status=getattr(error, 'http_status', None))
+            return self.send_bytes(502, 'application/json; charset=utf-8', json.dumps(body, ensure_ascii=False).encode())
+
     def do_GET(self):
         route = urlsplit(self.path).path
+        if route == '/admin':
+            return self.send_bytes(200, 'text/html; charset=utf-8', ADMIN_PAGE.read_bytes())
+        if route.startswith('/admin-api/'):
+            return self.admin_api(self.path[len('/admin-api'):])
         if route == '/review-state':
             query = parse_qs(urlsplit(self.path).query)
             current = self.server.jobs.session.get('session') or {}
