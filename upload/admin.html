@@ -218,7 +218,7 @@ td.no{color:var(--muted);font-variant-numeric:tabular-nums;width:34px}
       <div class="tabs" id="tabs">
         <button data-t="books" class="on">책별 판정<span class="cnt" id="cntBooks"></span></button>
         <button data-t="rescan">재촬영 요청<span class="cnt" id="cntRescan"></span></button>
-        <button data-t="retrieval">인출 작업<span class="cnt" id="cntRet"></span></button>
+        <button data-t="retrieval" id="tabRet">인출 작업<span class="cnt" id="cntRet"></span></button>
       </div>
       <div class="filters" id="filters"></div>
       <div class="list" id="list"></div>
@@ -447,7 +447,7 @@ function renderMeta() {
     <span>촬영 <b>${esc(time(o.captured_at))}</b> · ${esc(o.capture_round || 1)}차</span><span>분석 <b>${esc(statusText(o.ocr_status))}</b></span>
     <span>화면 <b>${phaseText}</b></span>`;
   $("photoSub").textContent = M.phase === "FINAL" ? `통합 결과 ${M.merge.id} · 최초 사진 좌표로 표시` : (o.id || "");
-  const steps = ["최초 촬영", "재촬영", "통합 검수", "인출", "인출 후 재검수"];
+  const steps = ["최초 촬영", "재촬영", "통합 검수", "인출", "인출 후 재검수"].slice(0, SHOW_RETRIEVAL ? 5 : 3);
   $("steps").innerHTML = steps.map((s, i) => `<span class="${i < M.step ? "done" : i === M.step ? "now" : ""}">${i < M.step ? "✓ " : ""}${s}</span>`).join("");
 }
 const statusText = s => ({PENDING:"대기",RECEIVED:"대기",PROCESSING:"분석 중",DONE:"완료",FAILED:"실패"}[s] || s || "-");
@@ -724,6 +724,9 @@ function startLive(src) {
 }
 
 /* ===== 하드웨어 제어: 세션 · 촬영 · 재촬영 · 카메라 (preview.py 로컬 기능을 그대로 부름) ===== */
+/* 시연용: 인출은 아직 구현 전이라 화면에서 숨김. true로 바꾸면 탭·단계가 다시 보임 */
+const SHOW_RETRIEVAL = false;
+if (!SHOW_RETRIEVAL) $("tabRet").hidden = true;
 const HW = {session: null, confirmed: false, connection: {available: false}, uncertain: false, busy: false,
   shooting: null, pending: localStorage.getItem("libro-admin-pending"), manual: false};
 const OPTIONS = {capture_mode: "single", frame_count: 3, quality_policy: "observe", quality_override: false, quality_retry_of: null};
