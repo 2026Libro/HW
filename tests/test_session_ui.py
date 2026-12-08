@@ -54,7 +54,7 @@ class SessionUITests(unittest.TestCase):
         def probe(*args,**kwargs):
             if flags['health_down']:raise UploadError('HTTP 503',503)
             return actual_probe(*args,**kwargs)
-        harness='''<!doctype html><meta charset="utf-8"><style>html,body{margin:0}iframe{border:0;width:100vw;height:100vh}#result{position:fixed;z-index:50;top:0;left:0}</style><span id="result">RUNNING</span><iframe id="ui" src="/"></iframe><script>
+        harness='''<!doctype html><meta charset="utf-8"><style>html,body{margin:0}iframe{border:0;width:100vw;height:100vh}#result{position:fixed;z-index:50;top:0;left:0}</style><span id="result">RUNNING</span><iframe id="ui" src="/legacy"></iframe><script>
         const f=document.getElementById('ui');f.onload=async()=>{const w=f.contentWindow,d=f.contentDocument;
         const pause=ms=>new Promise(r=>setTimeout(r,ms));const check=(v,m)=>{if(!v)throw Error(m);};
         async function wait(test){for(let i=0;i<250;i++){if(test())return;await pause(80);}throw Error('Timeout '+d.getElementById('sessionBannerText').textContent);}

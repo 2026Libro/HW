@@ -70,7 +70,7 @@ class ManualTests(unittest.TestCase):
         self.assertEqual(self.send_file()[1]['state'],'uploaded');self.assertEqual(self.mock.requests,count)
         self.assertEqual(self.request('POST','/upload',{'image_id':'IMG-manual','slot_id':'R-01-02'})[0],400)
     def test_manual_page_no_stream_or_capture(self):
-        status,page=self.request('GET','/');self.assertEqual(status,200)
+        status,page=self.request('GET','/legacy');self.assertEqual(status,200)
         self.assertIn(b'const manualMode=true',page)
         self.assertNotIn(b'local-test-key',page)
         self.assertEqual(self.request('GET','/stream')[0],404)

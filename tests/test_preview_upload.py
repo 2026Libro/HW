@@ -18,7 +18,7 @@ from upload.preview import Handler, Jobs, make_server, main
 from camera.camera_preview import encode_preview
 
 HARNESS = '''<!doctype html><meta charset="utf-8"><div id="result">RUNNING</div>
-<iframe id="ui" src="/"></iframe><script>
+<iframe id="ui" src="/legacy"></iframe><script>
 const frame=document.getElementById('ui');let phase=0;let tick=0;
 frame.onload=()=>{const d=frame.contentDocument;if(d.getElementById('robot').value!=='R001'||d.getElementById('shelf').value!=='R-01'||d.getElementById('slot').value!=='R-01-01'){document.getElementById('result').textContent='FAIL defaults';return;}
 const timer=setInterval(()=>{const text=d.getElementById('status').textContent;const ready=!d.getElementById('upload').disabled;const session=d.getElementById('sessionState').textContent;

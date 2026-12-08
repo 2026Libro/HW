@@ -186,7 +186,7 @@ class QualityBrowserTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('chromium'), 'Chromium required')
     def test_quality_gate_retake_manual_override_in_existing_ui(self):
-        harness="""<!doctype html><meta charset="utf-8"><span id="result">RUNNING</span><iframe id="ui" src="/"></iframe><script>
+        harness="""<!doctype html><meta charset="utf-8"><span id="result">RUNNING</span><iframe id="ui" src="/legacy"></iframe><script>
 const f=document.getElementById('ui');f.onload=async()=>{const w=f.contentWindow,d=f.contentDocument;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),check=(x,m)=>{if(!x)throw Error(m)};
 async function wait(fn){for(let i=0;i<180;i++){if(fn())return;await sleep(80);}throw Error('timeout '+d.getElementById('status').textContent);}

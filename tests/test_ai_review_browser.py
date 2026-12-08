@@ -17,7 +17,7 @@ class ActualReviewBrowserTests(unittest.TestCase):
     # Reuse setup/teardown, but avoid inheriting and repeating the six contract tests.
     def test_actual_ui_poll_partial_error_recovery_finish_guard(self):
         self.seed();self.tick();outer=self;flags={'down':False}
-        harness='''<!doctype html><meta charset="utf-8"><style>html,body{margin:0}iframe{border:0;width:100vw;height:100vh}</style><span id="result">RUNNING</span><iframe id="ui" src="/"></iframe><script>
+        harness='''<!doctype html><meta charset="utf-8"><style>html,body{margin:0}iframe{border:0;width:100vw;height:100vh}</style><span id="result">RUNNING</span><iframe id="ui" src="/legacy"></iframe><script>
 const f=document.getElementById('ui');f.onload=async()=>{const w=f.contentWindow,d=f.contentDocument;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),check=(v,m)=>{if(!v)throw Error(m)};
 async function wait(fn){for(let i=0;i<180;i++){if(fn())return;await sleep(70);}throw Error('wait '+d.getElementById('reviewStateText').textContent);}

@@ -20,7 +20,7 @@ class WorkflowUITests(unittest.TestCase):
 
     def test_real_api_states_manual_views_resolutions_missing_data_and_legacy(self):
         self.seed();self.tick();outer=self;before=self.mock.requests;created=self.mock.session_creates
-        harness='''<!doctype html><meta charset="utf-8"><style>html,body{margin:0}iframe{border:0;width:100vw;height:100vh}</style><span id="result">RUNNING</span><iframe id="ui" src="/"></iframe><script>
+        harness='''<!doctype html><meta charset="utf-8"><style>html,body{margin:0}iframe{border:0;width:100vw;height:100vh}</style><span id="result">RUNNING</span><iframe id="ui" src="/legacy"></iframe><script>
 const f=document.getElementById('ui');let reloading=false;
 f.onload=async()=>{if(reloading)return;let w=f.contentWindow,d=f.contentDocument;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),check=(v,m)=>{if(!v)throw Error(m)};

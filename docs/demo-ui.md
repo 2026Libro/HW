@@ -17,7 +17,7 @@
 
 ## 백업과 복구
 
-현재 접속 주소에서 `#ui=legacy`를 붙여 새로고침하면 기존 화면으로 즉시 돌아간다. 예: `http://127.0.0.1:8767/#ui=legacy`. 이 동작은 파일·사진·세션을 변경하지 않는다. 새 화면은 `http://127.0.0.1:8767/#ui=workflow`로 돌아간다. UI의 링크는 상대 해시만 사용하므로 실제 포트가 다르더라도 현재 접속 포트를 유지한다.
+기존 화면 주소 `/legacy`에서 `#ui=legacy`를 붙여 새로고침하면 기존 화면으로 즉시 돌아간다. 예: `http://127.0.0.1:8767/legacy#ui=legacy`. 이 동작은 파일·사진·세션을 변경하지 않는다. 새 화면은 `http://127.0.0.1:8767/legacy#ui=workflow`로 돌아간다. UI의 링크는 상대 해시만 사용하므로 실제 포트가 다르더라도 현재 접속 포트를 유지한다.
 
 변경 전후 JS 및 SHA-256 백업: `/home/pi/HW/outputs/ui-backups/issue-8-20261207_155918`.
 
@@ -46,3 +46,17 @@ cp /home/pi/HW/outputs/ui-backups/issue-8-20261207_155918/results.js /home/pi/HW
 ## 증거와 한계
 
 검증 로그·두 해상도 화면·실제 GET 응답·최소 패치는 `/home/pi/2026Libro/hw-quality-work/outputs/demo-ui-8/`에 보존한다. `mock-*.png`는 명확히 표시한 로컬 Mock 화면이며 실제 AI 성능 증거가 아니다. 실제 응답은 `evidence/actual-backend-verification.json`, 기존 전송 원본은 `evidence/actual-backend-original.jpg`다. 키·인증 헤더·환경변수는 읽거나 저장하지 않았다. 출력 자료와 실제 사진은 Git 제외 경로에만 둔다.
+
+
+## 관리자 화면을 기본 화면으로 적용 (2026-12-08)
+
+사용자가 전달한 「Libro 촬영 관리자」 HTML은 기존 `upload/admin.html`과 내용이 같았다(파일 끝 개행 형식만 차이). `/`와 `/admin`에서 이 파일을 제공하도록 연결했다. Windows 실행기의 기존 루트 URL과 포트는 그대로 사용한다. 이전 촬영·품질 설정 화면은 `/legacy`에 보존하며 수동 파일 업로드도 이 주소에서 사용한다.
+
+관리자 화면은 `/stream`, `/session-state`, `/session-start`, `/session-resume`, `/session-finish`, `/upload`, `/recapture`를 기존 서버에 요청한다. 분석·도서·재촬영 요청·통합 결과 조회는 기존 `/admin-api` 허용 목록 프록시를 사용하고 API 키는 서버에 둔다. 인출 탭은 기존처럼 숨긴다.
+
+실제 실행 경로 `/home/pi/HW`에는 관리자 HTML이 없었으므로 파일을 추가하고 `preview.py`에 관리자 읽기 프록시와 `/`, `/admin`, `/legacy` 라우트만 반영했다. 해당 경로의 기존 미커밋 작업은 보존했다. 변경 전 `preview.py`는 `/tmp/libro-admin-before-install/preview.py`에 임시 백업했다. 실행 중인 관리 서버는 없었으며 카메라 실행이나 운영 백엔드 업로드는 수행하지 않았다. 다음 Backend 실행부터 기본 관리자 화면을 연다.
+
+새 Chromium 통합 테스트는 기본 주소에서 카메라 이미지 표시 → 촬영 및 전송 실패 → 같은 사진 재전송 → 백엔드 분석 표시 → 영역 재촬영 → 세션 종료까지 확인한다. 로컬 Mock과 합성 카메라 프레임을 사용하며 실제 카메라·운영 AI 결과 검증을 의미하지 않는다. 기존 화면 브라우저 테스트들은 `/legacy`에서 계속 실행한다.
+
+
+검증 결과: 전체 122개 실행에서 121개 통과했고, 수동 화면 테스트 1개는 이전 루트 주소를 기대해 실패했다. 해당 테스트를 `/legacy`로 수정한 뒤 개별 재실행하여 통과했다. 관리자 전용 3개 테스트는 저장소와 `/home/pi/HW` 실행 경로 양쪽에서 모두 통과했다. `compileall`과 `git diff --check`도 통과했다. 검증 로그는 `/tmp/libro-full-check.log`, `/tmp/libro-manual-corrected.log`, `/tmp/libro-installed-check.log`에 임시 보관하며 Git에 포함하지 않는다.

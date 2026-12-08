@@ -97,7 +97,7 @@ class DiagnosticsTests(unittest.TestCase):
         import time
         from upload.preview import Handler
         self.mock.failures=[503]*3
-        harness = """<!doctype html><meta charset="utf-8"><style>html,body{margin:0}iframe{border:0;width:100vw;height:100vh}#result{position:fixed;top:0;left:0;z-index:5}</style><span id="result">RUNNING</span><iframe id="ui" src="/"></iframe><script>
+        harness = """<!doctype html><meta charset="utf-8"><style>html,body{margin:0}iframe{border:0;width:100vw;height:100vh}#result{position:fixed;top:0;left:0;z-index:5}</style><span id="result">RUNNING</span><iframe id="ui" src="/legacy"></iframe><script>
         const f=document.getElementById('ui');f.onload=async()=>{const w=f.contentWindow,d=f.contentDocument;
         const pause=()=>new Promise(r=>setTimeout(r,60));
         async function wait(test){for(let i=0;i<300;i++){if(test())return;await pause();}throw Error('Timeout: '+d.getElementById('status').textContent);}

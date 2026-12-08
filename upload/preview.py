@@ -406,7 +406,7 @@ class Handler(original.CameraHandler):
 
     def do_GET(self):
         route = urlsplit(self.path).path
-        if route == '/admin':
+        if route in ('/', '/admin'):
             return self.send_bytes(200, 'text/html; charset=utf-8', ADMIN_PAGE.read_bytes())
         if route.startswith('/admin-api/'):
             return self.admin_api(self.path[len('/admin-api'):])
@@ -438,7 +438,7 @@ class Handler(original.CameraHandler):
             status = preview.status() if hasattr(preview, 'status') else dict(available=preview is not None and not preview.closed, sequence=preview.sequence if preview else 0, managed=False)
             self.send_bytes(200, 'application/json', json.dumps(status).encode())
             return
-        if self.path == '/':
+        if route == '/legacy':
             p = self.server.preview
             body = PAGE.replace('__MODE__', self.server.mode).replace('__RESOLUTION__', f'{p.width}×{p.height}' if p else '파일 선택')
             self.send_bytes(200, 'text/html; charset=utf-8', body.replace('__MANUAL__', 'true' if p is None else 'false').encode())
