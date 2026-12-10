@@ -165,30 +165,37 @@ Validation
 AI 직접 연결은 제거되었습니다. 설치기를 다시 실행해 Backend / Stop 바로가기를 갱신하세요. 기존 AI 바로가기는 사용하지 않습니다.
 
 11. LIBRO Shutdown (add-only installer, existing Windows installation)
-  Download Install-LIBRO-Shutdown.ps1 and LIBRO-Shutdown.ps1 together and run:
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-LIBRO-Shutdown.ps1
-  This installer only installs LIBRO-Shutdown.ps1 and LIBRO Shutdown.lnk.
-  Do NOT rerun the older Install-LIBRO.ps1 for this task: it removes the legacy AI link.
-  Backend / AI / Stop links, config.json, credentials and Pi files remain untouched.
-  No camera/UI/backend changes, package installation or sudo policy changes are made.
-  Installation does not run Stop or shutdown. Cancel at confirmation does nothing.
-  Daily flow: confirm -> SSH preflight -> existing Stop -> block launcher restart
-  with its existing mutex -> sudo -n shutdown -h now -> require SSH exit 0 and
-  acceptance marker -> wait for 3 failed SSH probes (90-second observation window).
-  Failure/timeout is an error, never a claim that the Pi has shut down.
-  If SSH drops before acknowledgment, shutdown may already be underway; inspect
-  the Pi instead of assuming failure means it is safe to restart or unplug.
-  No API/backend connectivity is needed; working Pi SSH connectivity is required.
-  BatchMode uses existing SSH config/private keys/ssh-agent, with host-key checking.
-  Password-only SSH must first be configured with a key; no passwords are saved.
-  Shutdown uses existing sudo authorization with -n (never prompts or caches passwords).
-  If it is denied, a Pi administrator can optionally use sudo visudo to authorize
-  ONLY the exact shutdown command for the existing SSH user, for example:
-    pi ALL=(root) NOPASSWD: /usr/sbin/shutdown -h now
-  First check `command -v shutdown` on the Pi and use its actual absolute path.
-  Replace pi with the actual SSH user. Do not add NOPASSWD: ALL, wildcard arguments,
-  shell/interpreter privileges or permission to edit root scripts. This installer
-  does not edit sudoers or broaden any existing Pi permissions.
+  Download Install-LIBRO-Shutdown.ps1, LIBRO-Shutdown.ps1 and LIBRO-Camera.ps1 together.
+  Run powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-LIBRO-Shutdown.ps1
+  Only LIBRO-Shutdown.ps1, LIBRO-Shutdown-Stop.ps1 and LIBRO Shutdown.lnk are updated.
+  The private Stop helper uses the launcher Stop lifecycle (manager signal, ownership
+  checks and mutex) with optional interactive SSH. Installed LIBRO-Camera.ps1 and
+  Backend / AI / Stop shortcuts are untouched, as are config, API keys and Pi data.
+  Do NOT rerun Install-LIBRO.ps1: that older installer removes the legacy AI link.
+  Installation never runs Stop or shutdown. Cancel at confirmation does nothing.
+  Existing config.json SshHost is reused verbatim, with the same resolved ssh.exe,
+  user SSH config, IdentityFile and agent; no IP, user or key is hardcoded.
+  Backend uses BatchMode=yes, ConnectTimeout=10 and SSH-config host verification.
+  Old Shutdown used BatchMode=yes, ConnectTimeout=5 and StrictHostKeyChecking=yes.
+  Direct ssh -o ConnectTimeout=10 pi@172.20.10.10 allows interactive authentication;
+  its success does not establish that the configured SshHost/key works in batch mode.
+  New Shutdown first tries batch authentication with Backend's timeout/keepalives,
+  then permits OpenSSH console password/key-passphrase prompts if needed. It prints
+  the actual target and SSH errors. Stop uses the same authentication selection.
+  StrictHostKeyChecking=yes remains enforced: unknown/changed host keys fail closed.
+  Check in Windows (read-only, no shutdown):
+    $c=Get-Content "$env:LOCALAPPDATA\LIBROCamera\config.json" -Raw | ConvertFrom-Json
+    ssh -G $c.SshHost
+    ssh -G pi@172.20.10.10
+  Compare hostname, user, port, identityfile, identitiesonly, proxyjump and batchmode.
+  If config uses an alias, inspect that alias's user SSH config rather than silently
+  replacing it with an IP or changing config.json (saved API identity depends on it).
+  After confirmation/preflight/Stop/mutex, SSH allocates a terminal and runs sudo -v
+  followed by sudo -n shutdown -h now. SSH/sudo own visible console prompts; scripts
+  never read/store passwords or send them in arguments, files, logs or via sudo -S.
+  sudo may use its normal timestamp policy. No sudoers changes are needed or made.
+  An SSH exit other than 0 never confirms acceptance, even after a disconnect.
+  The script then observes 3 failed batch SSH probes within a 90-second window.
   Offline SSH alone cannot prove physical poweroff. The final dialog explicitly
   asks you to wait and verify stopped activity / Pi 5 standby LED before unplugging.
   LED references: https://www.raspberrypi.com/documentation/computers/configuration.html
@@ -196,7 +203,7 @@ AI 직접 연결은 제거되었습니다. 설치기를 다시 실행해 Backend
   (the shortcut intentionally has no -NoExit). No further console input is needed.
 
   One-line installation in Windows PowerShell, using the current repository branch:
-  & { $ErrorActionPreference='Stop'; $d=Join-Path $env:TEMP ('LIBRO-Shutdown-'+[guid]::NewGuid()); New-Item -ItemType Directory $d | Out-Null; $u='https://raw.githubusercontent.com/2026Libro/HW/feature/8-demo-ui/tools/windows'; foreach($f in @('Install-LIBRO-Shutdown.ps1','LIBRO-Shutdown.ps1')) { Invoke-WebRequest -UseBasicParsing "$u/$f" -OutFile (Join-Path $d $f) }; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $d 'Install-LIBRO-Shutdown.ps1'); if($LASTEXITCODE -ne 0) { throw 'Installation failed' } }
+  & { $ErrorActionPreference='Stop'; $d=Join-Path $env:TEMP ('LIBRO-Shutdown-'+[guid]::NewGuid()); New-Item -ItemType Directory $d | Out-Null; $u='https://raw.githubusercontent.com/2026Libro/HW/feature/8-demo-ui/tools/windows'; foreach($f in @('Install-LIBRO-Shutdown.ps1','LIBRO-Shutdown.ps1','LIBRO-Camera.ps1')) { Invoke-WebRequest -UseBasicParsing "$u/$f" -OutFile (Join-Path $d $f) }; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $d 'Install-LIBRO-Shutdown.ps1'); if($LASTEXITCODE -ne 0) { throw 'Installation failed' } }
 
   Validation for this addition:
   Static control-flow/preservation checks and git diff whitespace checks on Linux.

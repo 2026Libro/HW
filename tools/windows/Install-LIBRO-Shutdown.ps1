@@ -7,6 +7,11 @@ $source=Join-Path $PSScriptRoot 'LIBRO-Shutdown.ps1'
 $tokens=$null; $errors=$null
 [void][Management.Automation.Language.Parser]::ParseFile($source,[ref]$tokens,[ref]$errors)
 if ($errors.Count) { throw 'Shutdown script has syntax errors. Nothing installed.' }
+# Private Stop helper leaves the installed Backend/AI/Stop launcher untouched.
+$helper=Join-Path $PSScriptRoot 'LIBRO-Camera.ps1'
+[void][Management.Automation.Language.Parser]::ParseFile($helper,[ref]$tokens,[ref]$errors)
+if ($errors.Count -or -not (Test-Path $helper)) { throw 'Stop helper missing or invalid. Nothing installed.' }
+Copy-Item -LiteralPath $helper -Destination (Join-Path $destination 'LIBRO-Shutdown-Stop.ps1') -Force
 $installed=Join-Path $destination 'LIBRO-Shutdown.ps1'
 Copy-Item -LiteralPath $source -Destination $installed -Force
 $shell=New-Object -ComObject WScript.Shell

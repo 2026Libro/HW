@@ -1,9 +1,11 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Start','Stop','SaveKey','ForgetKey','TunnelCleanup')][string]$Action = 'Start',
-    [ValidateSet('backend')][string]$Mode = 'backend'
+    [ValidateSet('backend')][string]$Mode = 'backend',
+    [switch]$InteractiveStop
 )
 $ErrorActionPreference = 'Stop'
+if ($InteractiveStop -and $Action -ne 'Stop') { throw 'InteractiveStop is only allowed for Stop.' }
 $base = Split-Path -Parent $MyInvocation.MyCommand.Path
 $config = Get-Content (Join-Path $base 'config.json') -Raw | ConvertFrom-Json
 $sshHostName = [string]$config.SshHost
@@ -73,6 +75,13 @@ function Invoke-Remote([string]$command, [bool]$sendKey = $false) {
     # Finish interactive input BEFORE starting SSH: typing time must not consume
     # the remote startup deadline. Enter is never a shutdown command.
     if ($sendKey) { Initialize-ApiKey }
+    if ($InteractiveStop) {
+        # Native SSH owns the console password/passphrase prompt; never capture secrets.
+        $ErrorActionPreference = 'Continue'
+        & $ssh -T -o BatchMode=no -o StrictHostKeyChecking=yes -o ConnectTimeout=10 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 -o TCPKeepAlive=yes $sshHostName "python3 $remoteLauncher $command"
+        if ($LASTEXITCODE -ne 0) { throw 'Interactive SSH Stop failed. Pi shutdown was not requested.' }
+        return
+    }
     $p = New-SshProcess ($sshOptions + @($sshHostName, "python3 $remoteLauncher $command"))
     $outTask = $p.StandardOutput.ReadToEndAsync()
     $errTask = $p.StandardError.ReadToEndAsync()
