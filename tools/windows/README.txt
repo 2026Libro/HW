@@ -190,8 +190,8 @@ AI 직접 연결은 제거되었습니다. 설치기를 다시 실행해 Backend
   Compare hostname, user, port, identityfile, identitiesonly, proxyjump and batchmode.
   If config uses an alias, inspect that alias's user SSH config rather than silently
   replacing it with an IP or changing config.json (saved API identity depends on it).
-  After confirmation/preflight/Stop/mutex, SSH allocates a terminal and runs sudo -v
-  followed by sudo -n shutdown -h now. SSH/sudo own visible console prompts; scripts
+  After confirmation/preflight/Stop/mutex, SSH allocates a terminal and runs
+  /usr/bin/sudo -v followed by /usr/bin/sudo -n /usr/sbin/shutdown -h now. SSH/sudo own visible console prompts; scripts
   never read/store passwords or send them in arguments, files, logs or via sudo -S.
   sudo may use its normal timestamp policy. No sudoers changes are needed or made.
   An SSH exit other than 0 never confirms acceptance, even after a disconnect.
@@ -210,3 +210,18 @@ AI 직접 연결은 제거되었습니다. 설치기를 다시 실행해 Backend
   Windows PowerShell parsing/runtime, desktop COM shortcut, real SSH/agent/sudo,
   actual poweroff/LED timing and network failure scenarios require the Windows/Pi
   acceptance test. Actual shutdown is never run during automated validation.
+
+12. Shutdown PATH preflight fix (2026-12-11)
+  Preflight tests -x /usr/bin/sudo and -x /usr/sbin/shutdown, so a noninteractive
+  SSH PATH without /usr/sbin is supported. Neither executable is invoked by the check.
+  Exit 41/42 means sudo/shutdown is missing or not executable; exit 255 means SSH
+  connection/authentication failed and permits the existing interactive retry.
+  Command-check failures do not trigger authentication retry or Stop.
+  Read-only Windows verification using the installed config and same SSH options:
+    & (Join-Path $env:LOCALAPPDATA 'LIBROCamera\LIBRO-Shutdown.ps1') -PreflightOnly
+  This returns before Stop/mutex/shutdown. It never asks to approve shutdown.
+  Use the section 11 one-line installer to update only Shutdown and its private helper.
+  Linux validation: exact preflight shell command passed with the reported PATH;
+  missing-executable cases returned 41/42 with the expected diagnostic markers.
+  Windows PowerShell/OpenSSH execution must be verified on the Windows laptop.
+  No actual shutdown was executed during validation.

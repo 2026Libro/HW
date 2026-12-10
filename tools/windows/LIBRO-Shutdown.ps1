@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$PreflightOnly)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Windows.Forms
 $base=$PSScriptRoot
@@ -24,8 +24,10 @@ function Invoke-ShutdownSsh([string]$command, [switch]$Interactive) {
     return [pscustomobject]@{Code=$code;Text=($result -join "`n")}
 }
 try {
-    $answer=[System.Windows.Forms.MessageBox]::Show('Stop LIBRO camera and SSH forwarding, then shut down the Raspberry Pi? Unsaved work in other Pi applications should be saved first.','LIBRO Shutdown','OKCancel','Question')
-    if ($answer -ne 'OK') { return }
+    if (-not $PreflightOnly) {
+        $answer=[System.Windows.Forms.MessageBox]::Show('Stop LIBRO camera and SSH forwarding, then shut down the Raspberry Pi? Unsaved work in other Pi applications should be saved first.','LIBRO Shutdown','OKCancel','Question')
+        if ($answer -ne 'OK') { return }
+    }
     $config=Get-Content (Join-Path $base 'config.json') -Raw | ConvertFrom-Json
     $sshHostName=[string]$config.SshHost
     $remoteRoot=[string]$config.RemoteRoot
@@ -33,15 +35,26 @@ try {
     $ssh=(Get-Command ssh.exe -ErrorAction Stop).Source
     Write-Host "Using existing config: $sshHostName via $ssh (SSH config, keys and agent inherited)."
     # Preflight before stopping the camera. SSH itself handles interactive secrets.
-    $preflight=Invoke-ShutdownSsh 'command -v sudo >/dev/null && command -v shutdown >/dev/null && printf LIBRO_SSH_READY'
+    # Reserved remote exit codes distinguish executable checks from SSH exit 255.
+    $preflightCommand='if [ ! -x /usr/bin/sudo ]; then printf LIBRO_SUDO_NOT_EXECUTABLE >&2; exit 41; fi; if [ ! -x /usr/sbin/shutdown ]; then printf LIBRO_SHUTDOWN_NOT_EXECUTABLE >&2; exit 42; fi; printf LIBRO_SSH_READY'
+    $preflight=Invoke-ShutdownSsh $preflightCommand
     $interactiveStop=$false
-    if ($preflight.Code -ne 0 -or $preflight.Text -notmatch 'LIBRO_SSH_READY') {
+    if ($preflight.Code -eq 255) {
         Write-Host $preflight.Text
-        Write-Host 'Retrying with OpenSSH console authentication. Enter SSH password/key passphrase here if requested. Ctrl+C cancels.'
-        $preflight=Invoke-ShutdownSsh 'command -v sudo >/dev/null && command -v shutdown >/dev/null && printf LIBRO_SSH_READY' -Interactive
+        Write-Host 'SSH connection/authentication failed. Retrying with OpenSSH console authentication. Enter SSH password/key passphrase here if requested. Ctrl+C cancels.'
+        $preflight=Invoke-ShutdownSsh $preflightCommand -Interactive
         $interactiveStop=$true
     }
-    if ($preflight.Code -ne 0 -or (-not $interactiveStop -and $preflight.Text -notmatch 'LIBRO_SSH_READY')) { throw "SSH preflight failed for $sshHostName (exit $($preflight.Code)). $($preflight.Text)`nCheck config.json SshHost and ssh -G for this exact host. No shutdown requested." }
+    if ($preflight.Code -eq 41 -or $preflight.Code -eq 42) {
+        $failedPath=if ($preflight.Code -eq 41) { '/usr/bin/sudo' } else { '/usr/sbin/shutdown' }
+        throw "Remote command check failed: $failedPath is missing or not executable on $sshHostName (exit $($preflight.Code)). SSH reached the remote shell. No Stop or shutdown requested."
+    }
+    if ($preflight.Code -eq 255) { throw "SSH connection/authentication failed for $sshHostName (exit 255). $($preflight.Text)`nCheck config.json SshHost and ssh -G for this exact host. No Stop or shutdown requested." }
+    if ($preflight.Code -ne 0 -or (-not $interactiveStop -and $preflight.Text -notmatch 'LIBRO_SSH_READY')) { throw "Remote preflight failed for $sshHostName (exit $($preflight.Code)): unexpected remote response. $($preflight.Text) No Stop or shutdown requested." }
+    if ($PreflightOnly) {
+        Write-Host 'LIBRO preflight passed: SSH connected; /usr/bin/sudo and /usr/sbin/shutdown are executable. No Stop or shutdown requested.'
+        return
+    }
     $stopArguments=@('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $base 'LIBRO-Shutdown-Stop.ps1'),'-Action','Stop')
     if ($interactiveStop) { $stopArguments+='-InteractiveStop' }
     & powershell.exe @stopArguments
@@ -54,7 +67,7 @@ try {
     if (-not $locked) { throw 'LIBRO restarted during shutdown. Stop it and retry.' }
     # Do not infer success from SSH exit 255, even if poweroff caused the disconnect.
     Write-Host 'Sending safe shutdown through SSH...'
-    $result=Invoke-ShutdownSsh 'sudo -v && sudo -n shutdown -h now && printf LIBRO_SHUTDOWN_ACCEPTED' -Interactive
+    $result=Invoke-ShutdownSsh '/usr/bin/sudo -v && /usr/bin/sudo -n /usr/sbin/shutdown -h now && printf LIBRO_SHUTDOWN_ACCEPTED' -Interactive
     if ($result.Code -ne 0) {
         Write-Host $result.Text
         throw 'Shutdown was NOT confirmed. SSH may have disconnected, or sudo requires authorization. Do not unplug based on this result. Check the Pi. No sudo permission changes were made.'
