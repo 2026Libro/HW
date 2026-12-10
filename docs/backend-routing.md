@@ -1,5 +1,48 @@
 # Backend 경로 및 최신 촬영 코드 실행 검증 (Issue #6)
 
+## 운영 장애 재점검 (2026-12-11 KST)
+
+현재 웹 화면 미실행의 직접 원인은 승인된 ngrok 엔드포인트의 오프라인 상태다. 복구 완료가 아니며, 운영 백엔드 복구 후 Windows 실제 실행 검증이 필요하다.
+
+### 실행 설정과 실패 경로
+
+- 저장소의 `tools/windows/Install-LIBRO.ps1`은 `%LOCALAPPDATA%\LIBROCamera`에 설치하고 Backend 바로가기에 `-Action Start -Mode backend`를 지정한다. 기본 `RemoteRoot=/home/pi/HW`, `LocalPort=8767`이다. Windows 실제 `.lnk`와 `config.json`에는 이 환경에서 접근할 수 없어 설치본 값은 미검증이다.
+- Windows `LIBRO-Camera.ps1`은 `config.json`의 SSH 호스트와 RemoteRoot를 읽고 `python3 <RemoteRoot>/tools/camera_launcher.py start --mode backend --detach --key-stdin`을 호출한다. 키는 stdin으로 전달한다.
+- 실제 `/home/pi/HW`와 저장소의 backend 모드는 모두 `upload/client.py`의 `APPROVED_ORIGIN=https://outspoken-giggle-alienable.ngrok-free.dev`를 사용한다. launcher가 프로세스의 `HW_BACKEND_URL`을 이 값으로 설정하므로 Windows config에는 백엔드 origin 설정이 없다.
+- startup 검사는 `GET /health`, 인증 헤더는 `X-API-Key`다. 검사 실패 시 launcher는 exit 1로 종료하며 `upload.preview`를 시작하지 않는다. 따라서 Pi 8765가 열리지 않고 Windows 제어 호출은 `CONTROL_FAILED` 후 `RECONNECT_PENDING`으로 재시도한다. 이후 단계의 터널과 브라우저 실행에도 도달하지 못한다. Windows 8767은 터널의 로컬 포트이므로 Pi에서 해당 포트가 비어 있는 것 자체는 오류가 아니다.
+
+### 실측 및 원인 구분
+
+API 키 없이 승인된 origin에 읽기 전용 요청을 보내 다음을 확인했다. 리디렉션 대체 주소나 다른 서버는 사용하지 않았다.
+
+| 경로 | HTTP | Content-Type | ngrok-error-code |
+| --- | --- | --- | --- |
+| `/health` | 404 | text/plain | ERR_NGROK_3200 |
+| `/openapi.json` | 404 | text/plain | ERR_NGROK_3200 |
+| `/` | 404 | text/plain | ERR_NGROK_3200 |
+
+[ngrok 공식 설명](https://ngrok.com/docs/errors/err_ngrok_3200)에 따르면 이 코드는 엔드포인트 오프라인을 뜻한다. 이번 응답은 백엔드 애플리케이션의 health 경로 404가 아니라 ngrok 계층에서 생성된 오류다. ngrok agent 종료/연결 해제, 엔드포인트 변경 또는 비활성화 중 어떤 운영 사건이 있었는지는 백엔드 담당자와 ngrok 대시보드 확인이 필요하다. 주소의 **만료 자체를 입증한 것은 아니다**.
+
+현재 API 명세를 다운로드할 수 없으므로 health 경로 변경 여부는 확인 불가다. 실제 키로 인증한 요청도 하지 않았으므로 키 유효성을 판단하지 않는다. 다만 관측한 404를 API 키 재입력으로 해결할 근거는 없다.
+
+호스트 권한의 loopback 연결 확인에서 Pi 8765와 8767 모두 connection refused였다. 기존 `/home/pi/HW/outputs/launcher` 로그는 원문을 출력하지 않고 고정 진단 토큰만 집계했다. `server.log`의 `HEALTH_FAILED http=404`와 `bootstrap.log`의 `Health failed (HTTP 404)`가 각각 38회 확인됐다. 이는 보존된 로그 내 횟수이며 이번 작업 중 실행 시도 횟수가 아니다.
+
+### 전원과 배포 상태
+
+`vcgencmd get_throttled` 실측은 `0x50000`이다. 비트 16(과거 저전압), 18(과거 스로틀링)이 설정됐고 현재 상태 비트 0/2는 꺼져 있다. [Raspberry Pi 공식 비트 정의](https://www.raspberrypi.com/documentation/computers/os.html#get_throttled) 기준이며 현재 부하에서 전원 안정성 전체를 검증한 것은 아니다. 전원 어댑터·케이블·USB 주변기기 부하를 현장에서 확인하고 실제 촬영 전후 값을 비교해야 한다. 기록 초기화를 위한 재부팅이나 촬영은 수행하지 않았다. 원격 ngrok의 404는 이 전원 이력과 별도로 처리한다.
+
+실제 `/home/pi/HW`의 launcher, client, Windows 스크립트는 작업 저장소와 내용이 다르고 배포 트리에는 기존 미커밋 변경이 있다. backend origin과 health 경로는 같지만 전체 배포본이 최신이라고 판단할 수 없다. 기존 작업 보존을 위해 덮어쓰지 않았다.
+
+### 백엔드 담당자 조치와 복구 확인 순서
+
+1. 승인된 도메인의 ngrok endpoint/agent 상태, 백엔드 프로세스와 upstream 포트를 확인하고 기존 도메인을 복구한다. 도메인이 바뀌었다면 새 공식 origin과 변경 이유를 확인받은 후 허용 목록 변경을 검토한다.
+2. 운영 `GET /health`의 경로, 기대 JSON, 인증 필요 여부와 `X-API-Key` 명세를 확인한다. 현재 오류만으로 경로·인증 설정을 바꾸지 않는다.
+3. endpoint 복구 후 `/health`와 `/openapi.json`을 재확인한다. 키가 필요한 검증은 숨김 입력으로 하고 값은 로그·명령 인자·저장소에 남기지 않는다.
+4. Windows의 실제 config와 바로가기 대상이 위 설정인지 확인한 뒤 기존 Backend 아이콘으로 실행한다. launcher의 `ready=true`, Pi 8765, Windows 터널 8767 및 `http://127.0.0.1:8767/` 실제 표시를 순서대로 확인한다.
+5. 실제 카메라·AI 분석·재촬영 피드백·사진 비교까지의 운영 검증은 백엔드 복구 후 별도로 수행한다. 단순 health 성공을 전체 기능 성공으로 기록하지 않는다.
+
+이번 작업은 진단 문서만 변경한다. 서버 주소, health 검사, 실행 코드, UI, 사진, DB, 세션 기록과 키 저장 설정은 변경하지 않았다. 운영 백엔드가 오프라인이어서 실제 웹 화면 실행까지의 복구 검증은 진행할 수 없었다.
+
 작업일: 2026-12-07 KST. Issue: https://github.com/2026Libro/HW/issues/6 . 작업 브랜치: `fix/6-backend-launch`. 기존 #3/#5 및 미커밋 변경을 포함해 보존한다. 최신 origin/develop은 `70eef1219a8b419d2e3e08aae937eb97f6424d0f`로 변경이 없었고, main/develop에 직접 push하지 않았다.
 
 ## 전송 경로
