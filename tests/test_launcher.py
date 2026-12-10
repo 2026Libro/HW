@@ -37,14 +37,19 @@ m.socket=SimpleNamespace(socket=IsolatedProbe)
 sys.path.insert(0,str(m.ROOT))
 if action=='start':
  from upload.client import Client
- Client._request=lambda *a,**kw:(200,{'status':'ok'},1)
+ def health(*a, **kw):
+  if os.environ.get('LIBRO_TEST_OFFLINE'):
+   from upload.client import UploadError
+   raise UploadError('offline', 404)
+  return 200, {'status':'ok'}, 1
+ Client._request=health
  real_popen=subprocess.Popen
  def fake_child(command, **kw):
   if command[0]=='vcgencmd':
    return real_popen([sys.executable,'-c',"print('throttled=0x0')"], **kw)
   if '--daemon-child' in command and '--camera' not in command:
    return real_popen([sys.executable,'-u','-c',__import__('os').environ['LIBRO_TEST_BOOTSTRAP'],script,runtime,'start','--mode','backend','--daemon-child'],**kw)
-  assert '--camera' in command and '--start-session' in command
+  assert '--camera' in command and '--start-session' not in command
   assert kw['env']['HW_API_KEY']=='launcher-test-not-a-real-key'
   assert kw['env']['HW_BACKEND_URL']==__import__('upload.client',fromlist=['APPROVED_ORIGIN']).APPROVED_ORIGIN
   marker=m.RUNTIME/'fake-child-count'
@@ -164,6 +169,10 @@ class LauncherTests(unittest.TestCase):
                 self.assertNotIn('launcher-test-not-a-real-key',log)
             finally:
                 if process.poll() is None:process.terminate();process.communicate(timeout=16)
+
+    def test_offline_backend_still_starts_and_stops_local_server(self):
+        with patch.dict(os.environ, LIBRO_TEST_OFFLINE="1"):
+            self.run_lifecycle(disconnect=False)
 
     def test_start_duplicate_status_and_stop(self):
         self.run_lifecycle(disconnect=False)

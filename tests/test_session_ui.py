@@ -113,6 +113,9 @@ class SessionUITests(unittest.TestCase):
                 if route in actions:
                     name,value=actions[route];flags[name]=value;inner.server.session_connection.checked=0
                     return inner.send_bytes(200,'application/json',b'{}')
+                # Accelerate the health cache clock in this browser workflow only.
+                # The production 10-second cache is verified in ConnectionTests.
+                if route=='/session-state':inner.server.session_connection.checked=0
                 if route=='/session-state' and flags['status_down']:
                     return inner.send_bytes(503,'application/json',b'{}')
                 return super().do_GET()

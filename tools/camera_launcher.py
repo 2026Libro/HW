@@ -176,9 +176,8 @@ def start(args):
                 print(f'Health HTTP {code}', flush=True)
                 logger.info('HEALTH http=%s', code)
             except UploadError as exc:
-                print(f'Health failed (HTTP {exc.http_status}); check mode, API key, and server.', flush=True)
-                logger.error('HEALTH_FAILED http=%s', exc.http_status)
-                return 1
+                print(f'Backend offline (HTTP {exc.http_status}); local camera remains available.', flush=True)
+                logger.warning('HEALTH_FAILED http=%s; continuing local startup', exc.http_status)
             if STOP.is_set():
                 return 0
             directory = 'outputs/openapi-preview'
@@ -187,7 +186,7 @@ def start(args):
                 write_state(args.mode, False)
                 ready = Event()
                 child = subprocess.Popen([sys.executable, '-u', '-m', 'upload.preview', '--camera',
-                                          '--start-session', '--directory', directory],
+                                          '--directory', directory],
                                          cwd=ROOT, env=env, stdin=subprocess.DEVNULL,
                                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                          text=True, start_new_session=True)

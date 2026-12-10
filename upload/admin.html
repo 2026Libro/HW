@@ -175,7 +175,7 @@ td.no{color:var(--muted);font-variant-numeric:tabular-nums;width:34px}
   <div class="meta" id="meta"></div>
   <div class="grow"></div>
   <span class="sess" id="sessBadge">세션 확인 중</span>
-  <div class="conn" id="conn"><i></i><span id="connText">연결됨</span><small id="connSub"></small></div>
+  <div class="conn slow" id="conn"><i></i><span id="connText">연결 확인 중</span><small id="connSub"></small></div>
 </header>
 
 <main>
@@ -197,7 +197,17 @@ td.no{color:var(--muted);font-variant-numeric:tabular-nums;width:34px}
         <label>서가 칸 <input id="slotIn" value="R-01-01" pattern="[A-Z]-[0-9]{2}-[0-9]{2}"></label>
         <label>최초 사진 <select id="origSel"><option value="">가장 최근 촬영</option></select></label>
         <button class="shoot" id="btnShoot" disabled>촬영 및 전송</button>
+        <div class="jobline" id="offlineNote" role="status">백엔드 연결과 관계없이 사진 촬영·로컬 저장이 가능합니다.</div>
+        <label>촬영 방식 <select id="captureMode"><option value="single">단일 촬영</option><option value="best3">최적 3장</option><option value="best5">최적 5장</option></select></label>
+        <button class="btn wide" id="btnLocal">촬영 · 로컬 저장 (전송 안 함)</button>
         <div class="jobline" id="jobLine">촬영 대기</div>
+        <details id="localHistory"><summary>로컬 촬영 기록 · 확대 · 비교 · 선택 전송</summary>
+          <div class="g"><label>사진 A <select id="localA"></select></label><label>사진 B <select id="localB"></select></label></div>
+          <div style="display:flex;gap:6px"><img id="localPhotoA" alt="로컬 사진 A · 클릭 확대" style="width:49%;object-fit:contain;cursor:zoom-in"><img id="localPhotoB" alt="로컬 사진 B · 클릭 확대" style="width:49%;object-fit:contain;cursor:zoom-in"></div>
+          <div class="jobline" id="localInfo"></div>
+          <button class="btn wide" id="btnSendLocal" disabled>사진 A를 현재 세션·칸으로 전송</button>
+        </details>
+        <dialog id="localZoom" style="max-width:95vw;max-height:95vh"><button id="closeLocalZoom">닫기</button><img id="localZoomImage" alt="로컬 원본 확대" style="display:block;max-width:90vw;max-height:85vh"></dialog>
         <button class="btn wide" id="btnRetry" hidden>같은 사진 다시 전송 (새 촬영 아님)</button>
         <details><summary>세션 설정 · 복구</summary><div class="g">
           <label>로봇 ID <input id="robotIn" value="R001"></label><label>서가 ID <input id="shelfIn" value="R-01"></label>
@@ -656,7 +666,7 @@ const Conn = {
 setInterval(() => Conn.tick(), 1000);
 function log(t) { const l = $("log"); l.textContent += t + "\n"; l.scrollTop = l.scrollHeight; }
 /* ===== 실제 백엔드 연결 (preview.py가 /admin-api를 전달. 인증키는 서버에만 보관) ===== */
-let liveTimer = null, healthTimer = null;
+let liveTimer = null, healthTimer = null, liveGeneration = 0, liveLoading = false;
 const cache = {analysis: {}, merge: {}, task: {}};
 async function getJSON(path) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), Conn.TIMEOUT_MS);
@@ -706,19 +716,24 @@ async function loadLive(src) {
   }
   return data;
 }
-function stopLive() { clearTimeout(liveTimer); clearInterval(healthTimer); liveTimer = healthTimer = null; }
+function stopLive() { liveGeneration++; clearTimeout(liveTimer); clearInterval(healthTimer); liveTimer = healthTimer = null; }
 function fillSources() {}
 function startLive(src) {
   stopLive(); state.src = src;
-  const probe = async () => { try { await getJSON("/health"); Conn.report(true); } catch (e) { Conn.report(false, e.message); } };
-  Conn.quiet = true; probe(); healthTimer = setInterval(probe, Conn.INTERVAL_MS);
+  const generation = liveGeneration;
+  // A single cached /session-state health probe drives connection status.
+  Conn.quiet = true;
   const tick = async () => {
+    if (generation !== liveGeneration) return;
+    if (liveLoading) { liveTimer = setTimeout(tick, 1000); return; }
+    liveLoading = true;
     try {
-      if (src.session && src.slot) { const d = await loadLive(src); state.data = d; fillOrig(d); if (!HW.viewChosen && state.view === "camera" && d.original_id) state.view = "books"; }
-      else state.data = null;
-      if (!HW.rendering) renderAll();
-    } catch (e) { Conn.report(false, e.message); }
-    liveTimer = setTimeout(tick, 10000);
+      if (HW.connection.available && src.session && src.slot) { const d = await loadLive(src); state.data = d; fillOrig(d); if (!HW.viewChosen && state.view === "camera" && d.original_id) state.view = "books"; }
+      else if (!src.session) state.data = null;
+      if (generation === liveGeneration && !HW.rendering) renderAll();
+    } catch (e) { log("분석 조회 실패 · " + e.message); }
+    finally { liveLoading = false; }
+    if (generation === liveGeneration) liveTimer = setTimeout(tick, 10000);
   };
   tick();
 }
@@ -784,14 +799,14 @@ async function shoot() {
     afterJob(j, "촬영·전송");
     if (accepted(j)) { $("origSel").value = ""; state.view = "books"; }
   } catch (e) { jobLine(`촬영·전송 실패: ${e.message}`, "err"); }
-  finally { HW.busy = false; syncControls(); refreshNow(); }
+  finally { HW.busy = false; loadLocalJobs(); syncControls(); refreshNow(); }
 }
 async function retry() {
-  if (!HW.pending || HW.busy) return;
+  if (!HW.pending || HW.busy || !sessionReady()) return;
   HW.busy = true; syncControls(); jobLine(`같은 사진(${HW.pending}) 다시 전송 중…`, "run");
   try { afterJob(await hwPost("/upload", {image_id: HW.pending, quality_override: false}), "재전송"); }
   catch (e) { jobLine(`재전송 실패: ${e.message}`, "err"); if (/ID|확인/.test(e.message) && /400/.test(e.message)) setPending(null); }
-  finally { HW.busy = false; syncControls(); refreshNow(); }
+  finally { HW.busy = false; loadLocalJobs(); syncControls(); refreshNow(); }
 }
 async function recapture(reqPk) {
   const r = M && M.reqs.find(x => x.id === reqPk);
@@ -818,7 +833,7 @@ async function sessionAction(path, body, label) {
 
 function syncControls() {
   const s = HW.session, ready = sessionReady();
-  const text = !HW.connection.available ? "백엔드 연결 확인 중" : HW.uncertain ? "세션 요청 결과 불명 · 복구 필요" :
+  const text = !HW.connection.available ? (HW.connection.state === "offline" ? "백엔드 연결 끊김 · 로컬 촬영 가능" : "백엔드 연결 확인 중 · 로컬 촬영 가능") : HW.uncertain ? "세션 요청 결과 불명 · 복구 필요" :
     !s ? "세션 없음 · 세션 시작을 누르세요" : s.status === "IN_PROGRESS" ? `진행 중 · ${s.id}` : `종료됨 (${s.status}) · 새 세션 필요`;
   $("sessText").textContent = text;
   const badge = $("sessBadge");
@@ -826,11 +841,19 @@ function syncControls() {
   badge.className = "sess " + (ready ? "on" : "off");
   const canStart = !HW.busy && HW.connection.available && !HW.uncertain && (!s || s.status !== "IN_PROGRESS");
   $("btnStart").disabled = !canStart; $("btnResume").disabled = HW.busy || !HW.connection.available;
-  $("btnFinish").disabled = HW.busy || !s || s.status !== "IN_PROGRESS";
+  $("btnFinish").disabled = HW.busy || !HW.connection.available || !s || s.status !== "IN_PROGRESS";
   $("btnShoot").disabled = !canShoot() || !!HW.pending;
   $("btnShoot").textContent = HW.busy && !HW.shooting ? "촬영·전송 중…" : HW.manual ? "카메라 없음 (수동 모드)" : "촬영 및 전송 · 1차";
-  $("btnRetry").hidden = !HW.pending; $("btnRetry").disabled = HW.busy;
+  $("btnRetry").hidden = !HW.pending; $("btnRetry").disabled = HW.busy || !sessionReady();
   $("slotIn").disabled = HW.busy;
+  $("btnLocal").disabled = HW.busy || HW.manual;
+  $("captureMode").disabled = HW.busy;
+  const connState = HW.connection.state || (HW.connection.available ? "online" : "checking");
+  $("conn").classList.toggle("slow", connState === "checking");
+  $("conn").classList.toggle("down", connState === "offline");
+  $("connText").textContent = connState === "online" ? "연결 정상" : connState === "offline" ? "연결 끊김" : "연결 확인 중";
+  $("offlineNote").textContent = connState === "online" ? "로컬 저장 또는 서버 전송을 선택하세요. 저장 사진은 자동 전송되지 않습니다." : "오프라인에서도 사진 촬영·로컬 저장·확대·비교가 가능합니다. 서버 전송·AI 피드백은 연결 복구 후 사용하세요.";
+  updateLocalPhoto();
 }
 let sessionPolling = false, sessionFailures = 0;
 async function pollSession() {
@@ -846,7 +869,7 @@ async function pollSession() {
     HW.session = r.session || null; HW.confirmed = r.session_confirmed === true;
     HW.uncertain = !!(r.uncertain || r.finish_uncertain); HW.connection = r.connection || {available: false};
     if ((HW.session && HW.session.id) !== before) refreshNow();
-  } catch (e) { if (++sessionFailures >= 3) HW.connection = {available: false}; }
+  } catch (e) { if (++sessionFailures >= 3) HW.connection = {available: false, state: "offline"}; }
   finally { clearTimeout(timer); sessionPolling = false; syncControls(); }
 }
 function fillOrig(d) {
@@ -856,10 +879,66 @@ function fillOrig(d) {
   sel.innerHTML = `<option value="">가장 최근 촬영</option>` + firsts.map(i => `<option value="${esc(i.id)}">${esc(time(i.captured_at))} · ${esc(statusText(i.ocr_status))} · ${esc(i.id.slice(0, 12))}…</option>`).join("");
   sel.value = firsts.some(i => i.id === keep) ? keep : "";
 }
+let localJobs = [];
+function updateLocalPhoto() {
+  const a = localJobs.find(j => j.image_id === $("localA").value);
+  for (const side of ["A", "B"]) {
+    const id = $("local" + side).value, img = $("localPhoto" + side);
+    if (id) { const url = `/jobs/${encodeURIComponent(id)}/original`; if (img.getAttribute("src") !== url) img.src = url; img.hidden = false; }
+    else { img.removeAttribute("src"); img.hidden = true; }
+  }
+  const q = a && a.measurement;
+  $("localInfo").textContent = a ? `${time(a.captured_at)} · ${a.width}×${a.height} · ${a.state} · ${a.image_id}` +
+    (q ? ` · 품질 ${q.quality && q.quality.passed === true ? "적합" : "미달/미교정"} · 후보 ${(q.frames || []).length || 1}장 중 ${Number(q.selected_frame || 0)+1}번 선택 · 선명도 ${q.quality?.sharpness?.toFixed(1) ?? "미측정"} · 밝기 ${q.quality?.brightness?.toFixed(1) ?? "미측정"}` : "") : "저장된 사진 없음";
+  $("btnSendLocal").disabled = HW.busy || !sessionReady() || !SLOT_RE.test($("slotIn").value.trim()) || !a || accepted(a) || a.state === "uploaded";
+}
+async function loadLocalJobs(selected) {
+  try {
+    const r = await fetch("/jobs", {cache: "no-store"}); if (!r.ok) throw Error("로컬 기록 읽기 실패");
+    localJobs = (await r.json()).sort((a,b) => String(b.captured_at).localeCompare(String(a.captured_at)));
+    for (const side of ["A", "B"]) {
+      const el = $("local" + side), keep = side === "A" && selected ? selected : el.value;
+      el.innerHTML = localJobs.map(j => `<option value="${esc(j.image_id)}">${esc(time(j.captured_at))} · ${esc(j.state)} · ${esc(j.image_id)}</option>`).join("");
+      if (localJobs.some(j => j.image_id === keep)) el.value = keep;
+      else if (side === "B" && localJobs.length > 1) el.selectedIndex = 1;
+    }
+    updateLocalPhoto();
+  } catch (e) { $("localInfo").textContent = e.message; }
+}
+async function captureLocal() {
+  if (HW.busy || HW.manual) return;
+  HW.busy = true; syncControls(); jobLine("촬영·로컬 저장 중…", "run");
+  try {
+    const j = await hwPost("/capture", {image_id: newImageId(), ...OPTIONS});
+    jobLine(`로컬 저장 완료 · ${j.image_id} · 서버에 전송하지 않았습니다`, "ok");
+    await loadLocalJobs(j.image_id); $("localHistory").open = true;
+  } catch (e) { jobLine("로컬 촬영 실패: " + e.message, "err"); }
+  finally { HW.busy = false; syncControls(); }
+}
+async function sendLocal() {
+  const j = localJobs.find(j => j.image_id === $("localA").value);
+  if (!j || $("btnSendLocal").disabled || !sessionReady()) return;
+  const sid = j.scan_session_id || HW.session.id, slot = j.slot_id || $("slotIn").value.trim();
+  if (!confirm(`저장 사진 ${j.image_id}을 세션 ${sid}, 칸 ${slot}으로 전송할까요? 새 촬영은 하지 않습니다.`)) return;
+  HW.busy = true; syncControls();
+  try { afterJob(await hwPost("/send-saved", {image_id: j.image_id, scan_session_id: sid, slot_id: slot, quality_override: false}), "저장 사진 전송"); }
+  catch (e) { jobLine("저장 사진 전송 실패: " + e.message, "err"); }
+  finally { HW.busy = false; await loadLocalJobs(j.image_id); syncControls(); refreshNow(); }
+}
+$("btnLocal").onclick = captureLocal; $("btnSendLocal").onclick = sendLocal;
+$("localA").onchange = $("localB").onchange = updateLocalPhoto;
+for (const side of ["A", "B"]) $("localPhoto" + side).onclick = () => { $("localZoomImage").src = $("localPhoto" + side).src; $("localZoom").showModal(); };
+$("closeLocalZoom").onclick = () => $("localZoom").close();
+loadLocalJobs();
 const liveSrc = {kind: "live", get session() { return HW.session && HW.session.id; }, get slot() { return $("slotIn").value.trim(); },
   get image() { return $("origSel").value || null; }};
 function refreshNow() { clearTimeout(liveTimer); startLive(liveSrc); }
 
+$("captureMode").onchange = () => {
+  const v = $("captureMode").value;
+  OPTIONS.capture_mode = v === "single" ? "single" : "best";
+  OPTIONS.frame_count = v === "best5" ? 5 : 3;
+};
 $("btnShoot").onclick = shoot; $("btnRetry").onclick = retry;
 $("btnStart").onclick = () => sessionAction("/session-start", {robot_id: $("robotIn").value.trim(), shelf_id: $("shelfIn").value.trim()}, "세션 시작");
 $("btnFinish").onclick = () => {
@@ -876,7 +955,7 @@ fetch("/camera-status", {cache: "no-store"}).then(r => r.ok ? r.json() : null).t
 }).catch(() => {});
 
 log("관리자 화면 시작 · 요청 제한 20초, 3회 연속 실패 시 끊김");
-syncControls(); pollSession(); setInterval(pollSession, 3000);
+syncControls(); pollSession(); setInterval(pollSession, 10000);
 startLive(liveSrc);
 </script>
 </body>

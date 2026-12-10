@@ -62,11 +62,11 @@ class SessionConnection:
         self.lock = Lock()
         self.failures = 0
         self.checked = 0
-        self.result = dict(available=False, http_status=None)
+        self.result = dict(available=False, http_status=None, state="checking")
 
     def check(self):
         now = time.monotonic()
-        if now - self.checked < 3:
+        if now - self.checked < 10:
             return dict(self.result)
         if not self.lock.acquire(blocking=False):
             return dict(self.result)
@@ -74,11 +74,13 @@ class SessionConnection:
             try:
                 status, _, _ = self.probe._request('GET', '/health')
                 self.failures = 0
-                self.result = dict(available=True, http_status=status)
+                self.result = dict(available=True, http_status=status, state="online")
             except (UploadError, OSError) as error:
                 self.failures += 1
                 if self.failures >= 3:
-                    self.result = dict(available=False, http_status=getattr(error, 'http_status', None))
+                    self.result = dict(available=False, http_status=getattr(error, 'http_status', None), state='offline')
+                else:
+                    self.result = dict(self.result, state='checking', http_status=getattr(error, 'http_status', None))
             self.checked = time.monotonic()
             return dict(self.result)
         finally:
@@ -187,16 +189,29 @@ class Jobs:
         finally:
             self.lock.release()
 
-    def execute(self, data, save_only=False, manual=None, rescan=None):
+    def execute(self, data, save_only=False, manual=None, rescan=None, stored_only=False):
         if not self.lock.acquire(blocking=False):
             raise Busy()
         started = time.monotonic()
         stage = 'validation'
         try:
-            image_id = validate(IMAGE, data['image_id']) if not save_only else new_image_id()
+            image_id = validate(IMAGE, data['image_id']) if data.get('image_id') else new_image_id() if save_only else validate(IMAGE, data.get('image_id'))
             path = self.directory / (image_id + '.json')
             if path.exists():
                 job = json.loads(path.read_text())
+                if stored_only and job['state'] == 'saved':
+                    # Bind only on an explicit send action, before the first network POST.
+                    current = self.session.get('session')
+                    slot = validate(SLOT, data.get('slot_id'))
+                    if (not current or self.session.get('uncertain') or self.session.get('finish_uncertain')
+                            or current['status'] != 'IN_PROGRESS' or data.get('scan_session_id') != current['id']
+                            or not slot.startswith(current['shelf_id'] + '-')):
+                        raise ValueError('Start or resume matching session first')
+                    latest = self.client.get_session(current['id'])
+                    if latest['status'] != 'IN_PROGRESS':
+                        raise ValueError('Session has ended')
+                    job.update(scan_session_id=current['id'], slot_id=slot, state='pending')
+                    self.persist(job)
                 for field in ('scan_session_id', 'slot_id'):
                     if field in data and data[field] != job.get(field):
                         raise ValueError('image_id already bound to different metadata')
@@ -209,6 +224,8 @@ class Jobs:
                     return job
                 # Persisted metadata always wins on retries: never recapture.
             else:
+                if stored_only:
+                    raise ValueError('Stored image required; never recapture on retry')
                 if not save_only:
                     validate(SLOT, data.get('slot_id'))
                     current = self.session.get('session')
@@ -269,7 +286,7 @@ class Jobs:
                     f.flush()
                     os.fsync(f.fileno())
                 job = dict(image_id=image_id, file=filename, captured_at=captured_at,
-                           scan_session_id=data.get('scan_session_id'), slot_id=data.get('slot_id'),
+                           scan_session_id=None if save_only else data.get('scan_session_id'), slot_id=None if save_only else data.get('slot_id'),
                            source='manual' if manual is not None else 'camera',
                            sha256=hashlib.sha256(content).hexdigest(),
                            width=frame.shape[1], height=frame.shape[0], state='saved' if save_only else 'pending',
@@ -286,6 +303,8 @@ class Jobs:
                 self.persist(job)
             if save_only:
                 return job
+            if not job.get('scan_session_id') or not job.get('slot_id'):
+                raise ValueError('Use explicit send-saved with a confirmed session and slot')
             measurement = job.get('measurement') or {}
             if measurement.get('policy') == 'enforce' and (measurement.get('quality') or {}).get('passed') is not True:
                 if data.get('quality_override') is not True:
@@ -498,7 +517,7 @@ class Handler(original.CameraHandler):
         if urlsplit(self.path).path == '/manual-upload':
             return self.manual_upload()
         status, result = 200, {}
-        if self.path not in ('/capture', '/upload', '/recapture', '/review-refresh', '/session-start', '/session-finish', '/session-status', '/session-resume'):
+        if self.path not in ('/capture', '/send-saved', '/upload', '/recapture', '/review-refresh', '/session-start', '/session-finish', '/session-status', '/session-resume'):
             status, result = 404, {'error': 'Unknown action'}
         elif self.headers.get('X-Camera-Capture') != '1' or self.headers.get('Content-Type') != 'application/json':
             status, result = 403, {'error': 'Invalid request headers'}
@@ -521,7 +540,7 @@ class Handler(original.CameraHandler):
                 elif self.path.startswith('/session-'):
                     result = self.server.jobs.session_action(self.path.removeprefix('/session-'), data)
                 else:
-                    result = self.server.jobs.execute(data, self.path == '/capture')
+                    result = self.server.jobs.execute(data, self.path == '/capture', stored_only=self.path == '/send-saved')
             except Busy:
                 status, result = 409, {'error': '다른 촬영 또는 전송 처리 중입니다.'}
             except (ValueError, KeyError, TypeError) as error:
@@ -623,7 +642,10 @@ def main():
         with make_server(frame, client, args.directory, args.port,
                          '수동 이미지 전송 모드' if args.manual else '실제 카메라 모드' if camera else '테스트 이미지 모드 (촬영 시각은 모의 저장 시각)', preview=camera, start_review=False) as server:
             if args.start_session and not server.jobs.session.get('session') and not server.jobs.session.get('uncertain'):
-                server.jobs.session_action('start', dict(robot_id='R001', shelf_id='R-01'))
+                try:
+                    server.jobs.session_action('start', dict(robot_id='R001', shelf_id='R-01'))
+                except UploadError as error:
+                    print('SESSION_UNAVAILABLE HTTP=' + str(error.http_status) + '; local camera remains available', flush=True)
             # Startup owns Jobs until automatic session initialization is complete.
             server.review.start()
             worker = Thread(target=server.serve_forever)

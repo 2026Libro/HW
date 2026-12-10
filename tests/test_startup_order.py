@@ -45,12 +45,11 @@ class StartupOrderTests(unittest.TestCase):
         self.assertEqual(self.mock.session_creates,created+1)
         self.assertFalse(json.loads((directory/'sessions/state.json').read_text())['uncertain'])
 
-    def test_failed_session_auth_never_starts_poller_or_creates_session(self):
+    def test_failed_session_auth_keeps_local_web_and_poller_available(self):
         created=self.mock.session_creates
-        with patch.object(Review,'start') as start,self.assertRaises(SystemExit) as failure:
+        with patch.object(Review,'start') as start:
             self.run_entry(self.root/'bad-auth',key='invalid-test-key')
-        self.assertEqual(failure.exception.code,1)
-        start.assert_not_called();self.assertEqual(self.mock.session_creates,created)
+        start.assert_called_once();self.assertEqual(self.mock.session_creates,created)
 
     def test_uncertain_existing_session_is_preserved_without_duplicate_post(self):
         directory=self.root/'uncertain';(directory/'sessions').mkdir(parents=True)

@@ -258,7 +258,7 @@ try {
                 }
                 if ($state.ready) {
                     $page=Invoke-WebRequest -UseBasicParsing -Uri $url -TimeoutSec 2
-                    if ($page.StatusCode -eq 200 -and $page.Content -match 'LIBRO' -and $page.Content -match 'id="upload"') {
+                    if ($page.StatusCode -eq 200 -and $page.Content -match '(?i)LIBRO' -and $page.Content -match 'id="(upload|btnShoot)"') {
                         if (-not $browserOpened) { Start-Process $url; $browserOpened=$true; Write-Host "LIBRO ready: $url" }
                         $delay=1
                     }

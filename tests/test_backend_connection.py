@@ -28,6 +28,17 @@ class ConnectionTests(unittest.TestCase):
             try:self.assertTrue(connection.check()['available'])
             finally:connection.lock.release()
 
+    def test_health_cache_limits_requests_without_locking_camera(self):
+        with tempfile.TemporaryDirectory() as directory:
+            client = Client('http://127.0.0.1:8766', 'test-key', Path(directory)/'ledger')
+            connection = SessionConnection(client)
+            with patch('upload.preview.time.monotonic', return_value=100), patch.object(connection.probe, '_request', return_value=(200, {}, 1)) as request:
+                self.assertTrue(connection.check()['available'])
+                for _ in range(100): connection.check()
+                self.assertEqual(request.call_count, 1)
+                with patch('upload.preview.time.monotonic', return_value=110):connection.check()
+                self.assertEqual(request.call_count, 2)
+
     def test_loopback_analysis_defaults_on_and_explicit_opt_out(self):
         with tempfile.TemporaryDirectory() as directory:
             client=Client('http://127.0.0.1:8766','test-key',Path(directory)/'ledger')

@@ -81,7 +81,12 @@ Files on Pi (persistent across reboot)
   creation time. VS Code/unrelated SSH processes are never terminated by port number.
   An occupied port with no verified LIBRO owner is reported and left untouched.
   No force-kill, reset, merge, or deletion of photo/session/ledger is used.
-  If health/auth/camera startup fails, the browser does not open automatically.
+  Backend health/auth failure is recorded but does not prevent local web startup.
+  SSH, local web readiness and verified tunnel checks still gate browser opening.
+  No backend session is created automatically on shortcut launch. Use the session controls when online.
+  Use the local-save button offline, then explicitly send selected saved photos after recovery.
+  Saved photos are never uploaded automatically. Green/yellow/red show backend status.
+  The admin page (btnShoot) and legacy page (upload) are both recognized by browser readiness checks.
   Shortcut start uses --detach: SSH EOF, Wi-Fi loss and terminal closure no longer stop Pi.
   The tunnel uses ServerAliveInterval=10, ServerAliveCountMax=3 and TCPKeepAlive=yes.
   A lost tunnel reconnects automatically (1/2/4/8/15 second retry delay).
